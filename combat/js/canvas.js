@@ -538,6 +538,245 @@
         if (this.cb.onZoomChange) this.cb.onZoomChange(this.zoom);
         if (this.cb.onDefensePopoverReposition) this.cb.onDefensePopoverReposition();
       }, { passive: false });
+
+      // 移动端画布触控支持：单指拖拽单位/视野/画地形、长按打开单位档案或格子菜单、双指捏合缩放平移
+      let pinchState = null;
+      let longPressTimer = null;
+      let longPressTriggered = false;
+      let touchStartClient = null;
+
+      const clearLongPress = () => {
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+      };
+
+      const finishSingleTouch = () => {
+        clearLongPress();
+        if (this.isPanning) {
+          this.isPanning = false;
+          this.panStart = null;
+        }
+        if (this.isPainting) {
+          this.isPainting = false;
+          this.paintStrokeCells.clear();
+          if (this.cb.onStateMutated) this.cb.onStateMutated(false);
+        }
+        if (this.draggingUnit) {
+          const u = this.draggingUnit;
+          const start = this.dragStartPos;
+          const moved = this.dragMoved;
+          const state = this.getState();
+          if (moved && state.snapToGrid) {
+            u.x = Math.floor(u.x) + 0.5;
+            u.y = Math.floor(u.y) + 0.5;
+          }
+          this.draggingUnit = null;
+          this.dragStartPos = null;
+          this.dragStartScreen = null;
+          this.dragOffsetWorld = null;
+          this.dragMoved = false;
+          if (moved) {
+            const dist = Math.hypot(u.x - start.x, u.y - start.y);
+            if (dist >= 0.25 && this.cb.onUnitMoved) this.cb.onUnitMoved(u, dist);
+          }
+        }
+        this._updateCursor();
+      };
+
+      this.canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (this.cb.onCanvasInteract) this.cb.onCanvasInteract();
+        const rect = this.canvas.getBoundingClientRect();
+
+        if (e.touches.length === 2) {
+          finishSingleTouch();
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+          const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+          pinchState = {
+            dist: Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)),
+            zoom: this.zoom,
+            worldMidX: (midX - this.offsetX) / this.zoom,
+            worldMidY: (midY - this.offsetY) / this.zoom
+          };
+          return;
+        }
+
+        if (e.touches.length !== 1) return;
+        pinchState = null;
+        longPressTriggered = false;
+
+        const t = e.touches[0];
+        const sx = t.clientX - rect.left;
+        const sy = t.clientY - rect.top;
+        const w = this.screenToWorld(sx, sy);
+        this.mouseScreen = { x: sx, y: sy };
+        this.mouseWorld = w;
+        this._lastClientX = t.clientX;
+        this._lastClientY = t.clientY;
+        this.pointerInCanvas = true;
+        touchStartClient = { x: t.clientX, y: t.clientY };
+
+        if (this.tool === 'pan') {
+          this.isPanning = true;
+          this.panStart = { x: sx, y: sy, ox: this.offsetX, oy: this.offsetY };
+          return;
+        }
+
+        if (this.tool.startsWith('terrain:')) {
+          const { cx, cy } = this.worldToCell(w.x, w.y);
+          const key = `${cx},${cy}`;
+          const brushType = this.tool.split(':')[1];
+          this.paintStrokeCells.clear();
+          this.isPainting = true;
+          if (brushType === 'erase' || this.getState().terrains[key] === brushType) {
+            this.paintMode = 'erase';
+            this._applyTerrainCell(cx, cy, 'erase');
+          } else {
+            this.paintMode = 'draw';
+            this._applyTerrainCell(cx, cy, brushType);
+          }
+          this.paintStrokeCells.add(key);
+          return;
+        }
+
+        const hit = this.hitTestUnit(w.x, w.y);
+
+        if (this.tool === 'attack') {
+          if (!this.attackSourceId) {
+            if (hit) {
+              this.attackSourceId = hit.id;
+              this.selectedUnitId = hit.id;
+              if (this.cb.onModeChanged) this.cb.onModeChanged();
+            }
+          } else if (hit && hit.id !== this.attackSourceId) {
+            const src = this.getState().units.find((u) => u.id === this.attackSourceId);
+            this.attackFocusTargetId = hit.id;
+            if (src && this.cb.onAttackTargetHover) {
+              const anchor = this.getUnitScreenAnchor(hit);
+              this.cb.onAttackTargetHover(src, hit, anchor, true);
+            }
+          } else if (!hit) {
+            if (this.attackFocusTargetId) {
+              this.attackFocusTargetId = null;
+              if (this.cb.onAttackTargetClear) this.cb.onAttackTargetClear();
+            } else {
+              this.attackSourceId = null;
+              this.attackFocusTargetId = null;
+              if (this.cb.onAttackTargetClear) this.cb.onAttackTargetClear();
+              if (this.cb.onModeChanged) this.cb.onModeChanged();
+            }
+          }
+          return;
+        }
+
+        // 选择/拖动模式 + 长按 520ms 唤出单位数值面板或地形菜单
+        clearLongPress();
+        longPressTimer = setTimeout(() => {
+          longPressTriggered = true;
+          this.draggingUnit = null;
+          this.isPanning = false;
+          this.panStart = null;
+          if (hit) {
+            this.selectedUnitId = hit.id;
+            if (this.cb.onUnitRightClick) this.cb.onUnitRightClick(hit, t.clientX, t.clientY);
+          } else {
+            const { cx, cy } = this.worldToCell(w.x, w.y);
+            if (this.cb.onCellRightClick) this.cb.onCellRightClick(cx, cy, t.clientX, t.clientY);
+          }
+        }, 520);
+
+        if (hit) {
+          const hitLay = this.getUnitVisualLayout(hit);
+          this.selectedUnitId = hit.id;
+          this.draggingUnit = hit;
+          this.dragStartPos = { x: hit.x, y: hit.y };
+          this.dragStartScreen = { x: sx, y: sy };
+          this.dragOffsetWorld = { dx: w.x - hitLay.cx, dy: w.y - hitLay.cy };
+          this.dragMoved = false;
+          if (this.cb.onUnitSelect) this.cb.onUnitSelect(hit);
+        } else {
+          this.selectedUnitId = null;
+          if (this.cb.onUnitSelect) this.cb.onUnitSelect(null);
+          this.isPanning = true;
+          this.panStart = { x: sx, y: sy, ox: this.offsetX, oy: this.offsetY };
+        }
+      }, { passive: false });
+
+      this.canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const rect = this.canvas.getBoundingClientRect();
+
+        if (e.touches.length === 2 && pinchState) {
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          const dist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+          const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+          const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+          const newZoom = Math.max(0.3, Math.min(2.6, pinchState.zoom * (dist / pinchState.dist)));
+          this.zoom = newZoom;
+          this.offsetX = midX - pinchState.worldMidX * newZoom;
+          this.offsetY = midY - pinchState.worldMidY * newZoom;
+          if (this.cb.onZoomChange) this.cb.onZoomChange(this.zoom);
+          if (this.cb.onDefensePopoverReposition) this.cb.onDefensePopoverReposition();
+          return;
+        }
+
+        if (e.touches.length !== 1 || longPressTriggered) return;
+        const t = e.touches[0];
+        if (touchStartClient && Math.hypot(t.clientX - touchStartClient.x, t.clientY - touchStartClient.y) > 8) {
+          clearLongPress();
+        }
+
+        const sx = t.clientX - rect.left;
+        const sy = t.clientY - rect.top;
+        const w = this.screenToWorld(sx, sy);
+        this.mouseScreen = { x: sx, y: sy };
+        this.mouseWorld = w;
+        this.hoveredCell = this.worldToCell(w.x, w.y);
+
+        if (this.isPanning && this.panStart) {
+          this.offsetX = this.panStart.ox + (sx - this.panStart.x);
+          this.offsetY = this.panStart.oy + (sy - this.panStart.y);
+          if (this.cb.onDefensePopoverReposition) this.cb.onDefensePopoverReposition();
+          return;
+        }
+
+        if (this.isPainting && this.tool.startsWith('terrain:')) {
+          const { cx, cy } = this.hoveredCell;
+          const key = `${cx},${cy}`;
+          if (!this.paintStrokeCells.has(key)) {
+            const targetType = this.paintMode === 'erase' ? 'erase' : this.tool.split(':')[1];
+            this._applyTerrainCell(cx, cy, targetType);
+            this.paintStrokeCells.add(key);
+          }
+          return;
+        }
+
+        if (this.draggingUnit) {
+          const g = this.getState().gridSize;
+          if (!this.dragMoved && this.dragStartScreen) {
+            if (Math.hypot(sx - this.dragStartScreen.x, sy - this.dragStartScreen.y) <= 8) return;
+            this.dragMoved = true;
+          }
+          const off = this.dragOffsetWorld || { dx: 0, dy: 0 };
+          this.draggingUnit.x = (w.x - off.dx) / g;
+          this.draggingUnit.y = (w.y - off.dy) / g;
+        }
+      }, { passive: false });
+
+      const onTouchEnd = (e) => {
+        if (e.touches.length < 2) pinchState = null;
+        if (e.touches.length === 0) {
+          finishSingleTouch();
+          this.pointerInCanvas = false;
+        }
+      };
+      this.canvas.addEventListener('touchend', onTouchEnd);
+      this.canvas.addEventListener('touchcancel', onTouchEnd);
     }
 
     _evaluateAttackHover(hit, clientX, clientY) {
