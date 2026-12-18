@@ -910,7 +910,7 @@ html, body {
 .btn-inline-cancel:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.18); }
 
 .canvas-stage { position: fixed; inset: 0; background: var(--bg-canvas); }
-#tactical-canvas { display: block; width: 100%; height: 100%; cursor: default; }
+#tactical-canvas { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
 
 .bottom-left-hud { position: fixed; left: 12px; bottom: 12px; z-index: 30; background: var(--surface-glass); backdrop-filter: blur(12px); border: 1px solid var(--line-faint); padding: 5px 11px; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-sub); }
 .hud-item { display: flex; align-items: center; gap: 6px; }
@@ -1841,4 +1841,369 @@ a.nav-back-site:hover {
   border-color: var(--ak-yellow);
   color: var(--ak-yellow);
   background: var(--ak-yellow-dim);
+}
+
+/* ==========================================================================
+   9. 手机端与平板端响应式适配 (Mobile & Tablet Responsive Combat Terminal)
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .fm-view,
+  .battle-view,
+  .intro-overlay {
+    height: 100dvh;
+  }
+
+  /* 文件管理器适配 */
+  .fm-header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    gap: 8px;
+  }
+
+  .fm-header-actions {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fm-header-actions::-webkit-scrollbar { display: none; }
+  .fm-header-actions > * { flex-shrink: 0; }
+
+  .fm-body {
+    flex-direction: column;
+  }
+
+  .fm-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--line-faint);
+    padding: 10px 12px;
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .fm-folder-list {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fm-folder-list::-webkit-scrollbar { display: none; }
+
+  .fm-folder-item {
+    flex-shrink: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--line-faint);
+  }
+  .fm-folder-item.active .fm-folder-ops { display: flex; }
+
+  .fm-main {
+    padding: 14px 12px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .fm-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+  }
+
+  .fm-search-wrap input {
+    width: 100%;
+  }
+
+  /* 战斗顶栏与先攻条适配 */
+  .topbar {
+    height: auto;
+    min-height: 44px;
+    flex-direction: column;
+    align-items: stretch;
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+    gap: 5px;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .topbar-left::-webkit-scrollbar,
+  .topbar-right::-webkit-scrollbar { display: none; }
+  .topbar-left > *,
+  .topbar-right > * { flex-shrink: 0; }
+
+  .map-doc-badge {
+    max-width: 220px;
+  }
+
+  /* 防止顶栏横向滚动裁切「更多」下拉菜单 */
+  .dropdown-menu {
+    position: fixed;
+    top: calc(82px + env(safe-area-inset-top));
+    right: 10px;
+    z-index: 95;
+  }
+
+  .initiative-bar {
+    top: calc(84px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: none;
+    min-height: 44px;
+  }
+
+  .mode-banner {
+    top: calc(138px + env(safe-area-inset-top));
+    max-width: calc(100vw - 16px);
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  /* 左侧工具栏移至底部横向可滑动条 */
+  .left-dock {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: none;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    padding: 4px 6px;
+    gap: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .left-dock::before { display: none; }
+
+  .dock-group {
+    flex-direction: row;
+    width: auto;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .dock-sep {
+    width: 1px;
+    height: 28px;
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+
+  .dock-btn {
+    width: 44px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  .bottom-left-hud {
+    left: 8px;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    padding: 4px 8px;
+    gap: 7px;
+  }
+
+  .log-panel {
+    right: 8px;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    width: min(320px, calc(100vw - 16px));
+  }
+
+  .log-panel.collapsed {
+    width: auto;
+    max-width: min(230px, calc(100vw - 16px));
+  }
+
+  .toast-stack {
+    top: calc(140px + env(safe-area-inset-top));
+    right: 8px;
+    left: 8px;
+    align-items: center;
+  }
+
+  /* 档案库大弹窗分栏改上下排布 */
+  .modal-xl {
+    height: 92dvh;
+    max-width: 100%;
+  }
+
+  .roster-split {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .roster-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--line-faint);
+    max-height: 36dvh;
+    flex-shrink: 0;
+  }
+
+  .roster-detail {
+    padding: 14px 12px;
+    overflow-y: visible;
+  }
+
+  .rd-telemetry-row,
+  .rd-ability-row,
+  .rd-attrs-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 开幕动画精简防遮挡 */
+  .ri-emblem-wrap {
+    width: 156px;
+    height: 156px;
+  }
+
+  .intro-en {
+    font-size: 18px;
+    letter-spacing: 0.22em;
+    padding-left: 0.22em;
+  }
+
+  .intro-sub-en {
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    padding: 0 12px;
+  }
+
+  .intro-progress-track {
+    width: 220px;
+  }
+
+  .intro-skip {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    padding: 9px 18px;
+    white-space: nowrap;
+  }
+
+  .brand-sub { display: none; }
+  .init-rail-label { display: none; }
+  .dock-label { display: none; }
+
+  .fm-map-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .fm-search-wrap input,
+  .input-group input[type="text"],
+  .input-group input[type="number"],
+  .input-group select,
+  .input-group textarea,
+  .roster-search-input,
+  .mini-search {
+    font-size: 16px;
+  }
+
+  .hud-item input[type="range"] {
+    width: 54px;
+  }
+
+  /* 手机端浮窗居中贴底，避免跑出屏幕 */
+  .unit-inspector {
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 76dvh;
+  }
+
+  .inspector-body {
+    max-height: 54dvh;
+  }
+
+  .defense-popover,
+  .defense-popover.operator-mode {
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 62dvh;
+  }
+
+  .dice-drawer {
+    top: calc(86px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .modal-card {
+    max-height: 94dvh;
+  }
+
+  .modal-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .roster-head-actions {
+    flex-wrap: wrap;
+  }
+
+  .modal-body {
+    padding: 12px;
+  }
+
+  .rd-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .v2-attr-groups,
+  .deploy-picker-grid,
+  .arts-form-grid,
+  .input-group-row {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid-4,
+  .rd-mini-attr-grid,
+  .calc-grid,
+  .rd-stat-grid,
+  .dmg-type-tabs,
+  .stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .avatar-upload-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .picker-toolbar .filter-pills {
+    width: 100%;
+  }
+
+  .op-act-top {
+    grid-template-columns: 1fr;
+  }
 }
