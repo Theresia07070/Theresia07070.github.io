@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#121417" />
   <title>泰拉世界观、官方地图与《大地巡旅》编年史 // 罗德岛跑团档案馆</title>
   <meta name="description" content="明日方舟泰拉大陆简明世界观、PRTS 官方泰拉地图双视图互动查看、严格按《大地巡旅》编排的泰拉历总体时间线、20势力官方标志总览图及16国可点开详档。" />
   <link rel="stylesheet" href="css/site.css" />
@@ -31,7 +32,7 @@
           <span>QQ GROUP</span>
           <strong>688127318</strong>
         </button>
-        <a href="combat/index.html" class="btn btn-black btn-sm">PRTS 战斗终端 →</a>
+        <a href="combat/index.html" class="btn btn-black btn-sm header-combat-btn">PRTS 战斗终端 →</a>
         <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="打开菜单" aria-expanded="false">☰</button>
       </div>
     </div>
@@ -57,7 +58,7 @@
           整合《明日方舟》官方泰拉地理视图、严格依据官方世界观设定集 <strong>《大地巡旅》</strong> 梳理的泰拉历总体编年史、
           20 势力官方标志总览图，以及可点击展开查阅历史大事与重要地区的 16 国详细档案。
         </p>
-        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:24px;">
+        <div class="world-banner-anchors">
           <a href="#terra-official-map" class="btn btn-yellow btn-sm">01 官方泰拉地图</a>
           <a href="#terra-chronicle" class="btn btn-outline-light btn-sm">02 泰拉年表速查 (915条)</a>
           <a href="#emblems-atlas" class="btn btn-outline-light btn-sm">03 20势力标志总览</a>
@@ -132,7 +133,7 @@
               采用 <strong>2D 垂直俯瞰无损高清原图</strong>（核心大陆 <code>2286×1530</code> / 全境南北极地近 4K <code>2952×3680</code>），放大至 350% 依然锐利无锯齿。支持<strong>直接点击地图上的中文国家标牌查阅设定详档</strong>、滚轮缩放、拖拽平移与全屏原图查看。
             </p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div class="map-head-actions">
             <button type="button" id="btn-map-fullscreen" class="btn btn-yellow btn-sm">全屏查看原图 ⤢</button>
             <a id="btn-map-download" href="assets/maps/terra-2d-wide-hd.png" download="泰拉大陆2D俯瞰超清地图_核心大陆.png" class="btn btn-outline-light btn-sm">下载无损原图 ↓</a>
           </div>
@@ -141,8 +142,8 @@
         <div class="map-workbench" data-reveal="up">
           <div class="map-toolbar">
             <div class="map-view-tabs" role="tablist" aria-label="泰拉地图视图切换">
-              <button type="button" class="map-tab-btn active" data-map-view="wide">视图 A · 2D 俯瞰核心大陆（2286×1530 宽屏无损）</button>
-              <button type="button" class="map-tab-btn" data-map-view="full">视图 B · 2D 俯瞰泰拉全境（2952×3680 含极北冰原与阿戈尔）</button>
+              <button type="button" class="map-tab-btn active" data-map-view="wide"><span class="map-tab-full">视图 A · 2D 俯瞰核心大陆（2286×1530 宽屏无损）</span><span class="map-tab-short">视图 A · 核心大陆</span></button>
+              <button type="button" class="map-tab-btn" data-map-view="full"><span class="map-tab-full">视图 B · 2D 俯瞰泰拉全境（2952×3680 含极北冰原与阿戈尔）</span><span class="map-tab-short">视图 B · 泰拉全境 4K</span></button>
             </div>
             <div class="map-zoom-controls" aria-label="地图缩放与热区控制">
               <button type="button" id="btn-toggle-pins" class="map-ctrl-btn active" title="显示或隐藏中文国家交互标牌">中文标牌: 开</button>
@@ -169,6 +170,10 @@
                 <div id="map-pins-layer" class="map-pins-layer"></div>
               </div>
             </div>
+          </div>
+
+          <div class="map-mobile-hint">
+            <span>TOUCH // 双指捏合缩放 · 放大后单指拖拽 · 点中文标牌查详档</span>
           </div>
 
           <div class="map-legend-bar">
@@ -297,7 +302,7 @@
             描绘天灾来临前的滚雷与源石粉尘、演绎各怀心思的城邦人物、裁定每一次 <code>1d100</code> 检定与创意战术动作，
             并操作 <strong>PRTS 战术战斗终端</strong> 推进每一次险象环生的遭遇战。
           </p>
-          <div style="margin-top: 18px; display:flex; flex-wrap:wrap; gap:10px;">
+          <div class="sn-cta-row">
             <a href="rules.html" class="btn btn-black">阅读 V2.0 规则全书 →</a>
             <a href="combat/index.html" class="btn btn-outline-dark">启动主持人战斗终端</a>
           </div>
@@ -327,9 +332,14 @@
     <div class="lightbox-card">
       <div class="lightbox-bar">
         <span id="lightbox-caption">TERRA ARCHIVE HIGH-RES VIEW（Esc 关闭）</span>
-        <button type="button" id="btn-close-lightbox" class="modal-close-btn" aria-label="关闭大图">✕</button>
+        <div class="lightbox-bar-actions">
+          <button type="button" id="btn-lightbox-zoom" class="lightbox-zoom-btn" aria-label="切换缩放倍数">放大 2x</button>
+          <button type="button" id="btn-close-lightbox" class="modal-close-btn" aria-label="关闭大图">✕</button>
+        </div>
       </div>
-      <img id="lightbox-img" src="assets/terra-nations-atlas.png" alt="高清预览图" />
+      <div class="lightbox-viewport" id="lightbox-viewport">
+        <img id="lightbox-img" src="assets/terra-nations-atlas.png" alt="高清预览图" />
+      </div>
     </div>
   </div>
 

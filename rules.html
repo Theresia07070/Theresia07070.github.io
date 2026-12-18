@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#121417" />
   <title>《罗德岛干员入职档案 V2.0》在线规则书 // 罗德岛跑团档案馆</title>
   <meta name="description" content="《罗德岛干员入职档案 V2.0》完整在线规则书阅读器，支持全书关键词搜索、30大泰拉种族检索筛选与 PRTS 实战战斗规则速查。" />
   <link rel="stylesheet" href="css/site.css" />
@@ -31,7 +32,7 @@
           <span>QQ GROUP</span>
           <strong>688127318</strong>
         </button>
-        <a href="combat/index.html" class="btn btn-black btn-sm">PRTS 战斗终端 →</a>
+        <a href="combat/index.html" class="btn btn-black btn-sm header-combat-btn">PRTS 战斗终端 →</a>
         <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="打开菜单" aria-expanded="false">☰</button>
       </div>
     </div>
@@ -55,10 +56,16 @@
     <div class="rules-shell">
       <!-- 左侧临床档案目录与全文搜索 -->
       <aside id="rules-sidebar" class="rules-sidebar" aria-label="规则书目录与检索">
+        <div class="sidebar-mobile-head">
+          <span>DOSSIER V2.0 // 目录与检索</span>
+          <button type="button" id="btn-close-sidebar" class="sidebar-close-btn" aria-label="关闭目录">✕</button>
+        </div>
+
         <div class="sidebar-search-wrap">
-          <input type="text" id="rules-search-input" class="sidebar-search-input" placeholder="全书检索：招架 / 萨卡兹 / 源能点..." autocomplete="off" />
+          <input type="search" id="rules-search-input" class="sidebar-search-input" placeholder="全书检索：招架 / 萨卡兹 / 源能点..." autocomplete="off" />
           <button type="button" id="rules-search-clear" class="sidebar-search-clear hidden" title="清空搜索">✕</button>
         </div>
+        <button type="button" id="sidebar-search-jump" class="sidebar-search-jump hidden"></button>
 
         <div class="sidebar-quick-bar">
           <button type="button" class="quick-jump-btn" data-jump-chapter="ch-3">30 种族档案</button>
@@ -80,6 +87,14 @@
             <a href="downloads/rhodes-island-dossier-v2.0.pdf" download="罗德岛干员入职档案V2.0.pdf" class="btn btn-outline-dark btn-sm">下载 PDF</a>
             <a href="downloads/terra-originium-character-sheet-v1.4.1.xlsm" download="星版泰拉源石纪元也许是全自动卡v1.4.1.xlsm" class="btn btn-blue btn-sm">下载全自动卡</a>
           </div>
+        </div>
+
+        <div class="mobile-rules-search-bar">
+          <div class="sidebar-search-wrap">
+            <input type="search" id="mobile-rules-search-input" class="sidebar-search-input" placeholder="全书检索：招架 / 萨卡兹 / 源能点..." autocomplete="off" />
+            <button type="button" id="mobile-rules-search-clear" class="sidebar-search-clear hidden" title="清空搜索">✕</button>
+          </div>
+          <button type="button" id="btn-mobile-open-toc" class="btn btn-black btn-sm">☰ 目录</button>
         </div>
 
         <section id="search-results-panel" class="search-results-panel hidden" aria-live="polite"></section>
