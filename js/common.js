@@ -67,17 +67,72 @@
     const drawer = document.getElementById('mobile-nav-drawer');
     if (!toggle || !drawer) return;
 
+    let backdrop = document.getElementById('mobile-nav-backdrop');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'mobile-nav-backdrop';
+      backdrop.className = 'mobile-nav-backdrop';
+      backdrop.setAttribute('aria-hidden', 'true');
+      drawer.parentNode.insertBefore(backdrop, drawer);
+    }
+
+    const setOpen = (open) => {
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggle.textContent = open ? '✕' : '☰';
+    };
+
     toggle.addEventListener('click', () => {
-      const isOpen = drawer.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      setOpen(!drawer.classList.contains('open'));
     });
 
+    backdrop.addEventListener('click', () => setOpen(false));
+
     drawer.querySelectorAll('a, button').forEach((el) => {
-      el.addEventListener('click', () => {
-        drawer.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-      });
+      el.addEventListener('click', () => setOpen(false));
     });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawer.classList.contains('open')) setOpen(false);
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 840 && drawer.classList.contains('open')) setOpen(false);
+    });
+  }
+
+  // 一键返回顶部浮钮（自动避让规则书目录按钮）
+  function initBackToTop() {
+    if (document.getElementById('btn-back-to-top')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btn-back-to-top';
+    btn.className = 'back-to-top-btn';
+    btn.setAttribute('aria-label', '返回页面顶部');
+    btn.title = '返回顶部';
+    btn.textContent = '↑';
+    if (document.getElementById('mobile-toc-fab')) {
+      btn.classList.add('above-fab');
+    }
+    document.body.appendChild(btn);
+
+    btn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    let ticking = false;
+    const sync = () => {
+      ticking = false;
+      btn.classList.toggle('visible', window.scrollY > 420);
+    };
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(sync);
+      }
+    }, { passive: true });
+    sync();
   }
 
   // 规则书页面支持“临床白昼 / 夜间终端”一键切换
@@ -282,6 +337,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     initCopyButtons();
     initMobileNav();
+    initBackToTop();
     initThemeToggle();
     initOpeningIntro();
     initScrollProgress();

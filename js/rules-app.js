@@ -13,6 +13,11 @@
   const breadcrumbEl = document.getElementById('rules-breadcrumb');
   const searchInput = document.getElementById('rules-search-input');
   const searchClear = document.getElementById('rules-search-clear');
+  const sidebarSearchJump = document.getElementById('sidebar-search-jump');
+  const mobileSearchInput = document.getElementById('mobile-rules-search-input');
+  const mobileSearchClear = document.getElementById('mobile-rules-search-clear');
+  const btnMobileOpenToc = document.getElementById('btn-mobile-open-toc');
+  const btnCloseSidebar = document.getElementById('btn-close-sidebar');
   const searchPanel = document.getElementById('search-results-panel');
   const sidebarEl = document.getElementById('rules-sidebar');
   const backdropEl = document.getElementById('sidebar-backdrop');
@@ -57,11 +62,15 @@
   function closeMobileSidebar() {
     sidebarEl.classList.remove('open');
     backdropEl.classList.remove('open');
+    document.body.style.overflow = '';
   }
 
   function openMobileSidebar() {
     sidebarEl.classList.add('open');
     backdropEl.classList.add('open');
+    if (window.innerWidth <= 840) {
+      document.body.style.overflow = 'hidden';
+    }
   }
 
   function getChapterById(id) {
@@ -215,7 +224,11 @@
               return `<button type="button" class="race-pill ${isAct ? 'active' : ''}" data-race-tag="${escapeHtml(val)}">${escapeHtml(tag)}</button>`;
             }).join('')}
           </div>
-          <div class="race-index-chips">
+          <button type="button" id="btn-toggle-race-index" class="race-index-toggle-btn" aria-expanded="false">
+            <span>展开全部 ${raceSections.length} 个种族快速跳转索引</span>
+            <span>▾</span>
+          </button>
+          <div class="race-index-chips is-collapsed-mobile" id="race-index-chips">
             ${raceSections.map((s) => `<button type="button" class="race-jump-chip" data-race-jump="${escapeHtml(s.id)}">${escapeHtml(s.title.replace(/（.*?）/, ''))}</button>`).join('')}
           </div>
         </div>
@@ -330,6 +343,18 @@
       });
     });
 
+    const toggleRaceIndexBtn = document.getElementById('btn-toggle-race-index');
+    const raceIndexWrap = document.getElementById('race-index-chips');
+    if (toggleRaceIndexBtn && raceIndexWrap) {
+      toggleRaceIndexBtn.addEventListener('click', () => {
+        const collapsed = raceIndexWrap.classList.toggle('is-collapsed-mobile');
+        toggleRaceIndexBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        const spans = toggleRaceIndexBtn.querySelectorAll('span');
+        if (spans[0]) spans[0].textContent = collapsed ? '展开全部种族快速跳转索引' : '收起种族快速跳转索引';
+        if (spans[1]) spans[1].textContent = collapsed ? '▾' : '▴';
+      });
+    }
+
     jumpChips.forEach((chip) => {
       chip.addEventListener('click', () => {
         const sid = chip.getAttribute('data-race-jump');
@@ -380,14 +405,26 @@
     renderChapter(chapterId, sectionId);
   }
 
+  function syncSearchInputs(val) {
+    if (searchInput && searchInput.value !== val) searchInput.value = val;
+    if (mobileSearchInput && mobileSearchInput.value !== val) mobileSearchInput.value = val;
+    const empty = !(val || '').trim();
+    if (searchClear) searchClear.classList.toggle('hidden', empty);
+    if (mobileSearchClear) mobileSearchClear.classList.toggle('hidden', empty);
+  }
+
   // Full-text cross-chapter search
   function runFullSearch(rawQuery) {
     const q = (rawQuery || '').trim();
-    searchClear.classList.toggle('hidden', !q);
+    syncSearchInputs(rawQuery || '');
 
     if (!q) {
       searchPanel.classList.add('hidden');
       searchPanel.innerHTML = '';
+      if (sidebarSearchJump) {
+        sidebarSearchJump.classList.add('hidden');
+        sidebarSearchJump.textContent = '';
+      }
       return;
     }
 
@@ -433,13 +470,19 @@
     }
 
     searchPanel.classList.remove('hidden');
+    if (sidebarSearchJump) {
+      sidebarSearchJump.classList.remove('hidden');
+      sidebarSearchJump.textContent = hits.length > 0
+        ? `已命中 ${hits.length} 处规则 · 点击查看结果 →`
+        : `未找到「${q}」相关条目`;
+    }
     if (hits.length === 0) {
       searchPanel.innerHTML = `
         <div class="search-results-head">
           <h2>未找到包含「${escapeHtml(q)}」的规则条目</h2>
           <button type="button" class="btn btn-outline-dark btn-sm" id="btn-close-search">关闭搜索</button>
         </div>
-        <p style="font-size:13.5px; color:var(--text-sub);">建议尝试更短的关键词，例如：源石、闪避、招架、战意点、濒死、萨卡兹、高台。</p>
+        <p style="font-size:13.5px; color:var(--ink-sub);">建议尝试更短的关键词，例如：源石、闪避、招架、战意点、濒死、萨卡兹、高台。</p>
       `;
     } else {
       const displayHits = hits.slice(0, 24);
@@ -481,16 +524,51 @@
 
   // Event bindings
   let searchTimer = null;
-  searchInput.addEventListener('input', () => {
+  const scheduleSearch = (val) => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => runFullSearch(searchInput.value), 160);
-  });
+    searchTimer = setTimeout(() => runFullSearch(val), 160);
+  };
 
-  searchClear.addEventListener('click', () => {
-    searchInput.value = '';
-    runFullSearch('');
-    searchInput.focus();
-  });
+  if (searchInput) {
+    searchInput.addEventListener('input', () => scheduleSearch(searchInput.value));
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && searchInput.value.trim()) {
+        e.preventDefault();
+        runFullSearch(searchInput.value);
+        if (window.innerWidth <= 840) {
+          closeMobileSidebar();
+          searchPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+  }
+
+  if (mobileSearchInput) {
+    mobileSearchInput.addEventListener('input', () => scheduleSearch(mobileSearchInput.value));
+  }
+
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      runFullSearch('');
+      if (searchInput) searchInput.focus();
+    });
+  }
+
+  if (mobileSearchClear) {
+    mobileSearchClear.addEventListener('click', () => {
+      runFullSearch('');
+      if (mobileSearchInput) mobileSearchInput.focus();
+    });
+  }
+
+  if (sidebarSearchJump) {
+    sidebarSearchJump.addEventListener('click', () => {
+      closeMobileSidebar();
+      if (!searchPanel.classList.contains('hidden')) {
+        searchPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }
 
   document.querySelectorAll('[data-jump-chapter]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -500,7 +578,12 @@
   });
 
   if (fabEl) fabEl.addEventListener('click', openMobileSidebar);
+  if (btnMobileOpenToc) btnMobileOpenToc.addEventListener('click', openMobileSidebar);
+  if (btnCloseSidebar) btnCloseSidebar.addEventListener('click', closeMobileSidebar);
   if (backdropEl) backdropEl.addEventListener('click', closeMobileSidebar);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebarEl.classList.contains('open')) closeMobileSidebar();
+  });
 
   window.addEventListener('hashchange', () => {
     const loc = findLocationByHash(window.location.hash);

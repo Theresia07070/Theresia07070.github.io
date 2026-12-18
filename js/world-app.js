@@ -58,6 +58,8 @@
   const lightboxClose = document.getElementById('btn-close-lightbox');
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxCaption = document.getElementById('lightbox-caption');
+  const lightboxViewport = document.getElementById('lightbox-viewport');
+  const lightboxZoomBtn = document.getElementById('btn-lightbox-zoom');
 
   let currentGroup = 'all';
   let currentNationIndex = -1;
@@ -204,10 +206,25 @@
     });
   }
 
+  function clampMapPan() {
+    if (!mapStage) return;
+    if (mapScale <= 1.01) {
+      mapX = 0;
+      mapY = 0;
+      return;
+    }
+    const maxX = Math.max(80, mapStage.clientWidth * (mapScale - 1) * 0.65);
+    const maxY = Math.max(80, mapStage.clientHeight * (mapScale - 1) * 0.65);
+    mapX = Math.max(-maxX, Math.min(maxX, mapX));
+    mapY = Math.max(-maxY, Math.min(maxY, mapY));
+  }
+
   function applyMapTransform() {
     if (!mapInner) return;
+    clampMapPan();
     mapInner.style.transform = `translate3d(${mapX}px, ${mapY}px, 0) scale(${mapScale})`;
     if (mapReadout) mapReadout.textContent = Math.round(mapScale * 100) + '%';
+    if (mapStage) mapStage.classList.toggle('is-zoomed', mapScale > 1.02);
   }
 
   function resetMapTransform() {
@@ -282,6 +299,8 @@
     mapStage.addEventListener('dblclick', resetMapTransform);
 
     mapStage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (e.target && e.target.closest && e.target.closest('.map-pin')) return;
       isDragging = true;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
@@ -292,7 +311,7 @@
     });
 
     mapStage.addEventListener('pointermove', (e) => {
-      if (!isDragging) return;
+      if (e.pointerType === 'touch' || !isDragging) return;
       mapX = dragOriginX + (e.clientX - dragStartX);
       mapY = dragOriginY + (e.clientY - dragStartY);
       applyMapTransform();
@@ -304,6 +323,92 @@
     };
     mapStage.addEventListener('pointerup', endDrag);
     mapStage.addEventListener('pointercancel', endDrag);
+
+    // 移动端触控增强：双指捏合缩放 + 放大后单指平滑拖拽 + 未放大时放行页面竖向滚动 + 双击切换缩放
+    let touchMode = 'none'; // 'none' | 'pan' | 'pinch'
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let pinchMidStartX = 0;
+    let pinchMidStartY = 0;
+    let touchOriginX = 0;
+    let touchOriginY = 0;
+    let lastTapAt = 0;
+
+    const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    mapStage.addEventListener('touchstart', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.map-pin')) return;
+
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        touchMode = 'pinch';
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        pinchStartDist = Math.max(10, getTouchDist(t1, t2));
+        pinchStartScale = mapScale;
+        pinchMidStartX = (t1.clientX + t2.clientX) / 2;
+        pinchMidStartY = (t1.clientY + t2.clientY) / 2;
+        touchOriginX = mapX;
+        touchOriginY = mapY;
+        mapStage.classList.add('dragging');
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapAt < 300) {
+          e.preventDefault();
+          lastTapAt = 0;
+          if (mapScale > 1.25) resetMapTransform();
+          else setMapScale(2.0);
+          return;
+        }
+        lastTapAt = now;
+
+        if (mapScale > 1.02) {
+          touchMode = 'pan';
+          dragStartX = e.touches[0].clientX;
+          dragStartY = e.touches[0].clientY;
+          touchOriginX = mapX;
+          touchOriginY = mapY;
+          mapStage.classList.add('dragging');
+        } else {
+          touchMode = 'none';
+        }
+      }
+    }, { passive: false });
+
+    mapStage.addEventListener('touchmove', (e) => {
+      if (touchMode === 'pinch' && e.touches.length === 2) {
+        e.preventDefault();
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        const dist = getTouchDist(t1, t2);
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        mapScale = Math.max(0.85, Math.min(3.5, pinchStartScale * (dist / pinchStartDist)));
+        mapX = touchOriginX + (midX - pinchMidStartX);
+        mapY = touchOriginY + (midY - pinchMidStartY);
+        applyMapTransform();
+      } else if (touchMode === 'pan' && e.touches.length === 1) {
+        e.preventDefault();
+        mapX = touchOriginX + (e.touches[0].clientX - dragStartX);
+        mapY = touchOriginY + (e.touches[0].clientY - dragStartY);
+        applyMapTransform();
+      }
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      if (e.touches && e.touches.length === 1 && mapScale > 1.02) {
+        touchMode = 'pan';
+        dragStartX = e.touches[0].clientX;
+        dragStartY = e.touches[0].clientY;
+        touchOriginX = mapX;
+        touchOriginY = mapY;
+      } else {
+        touchMode = 'none';
+        mapStage.classList.remove('dragging');
+      }
+    };
+    mapStage.addEventListener('touchend', endTouch);
+    mapStage.addEventListener('touchcancel', endTouch);
   }
 
   // =========================================================================
@@ -546,6 +651,12 @@
     if (chronicleSearchClear) chronicleSearchClear.classList.add('hidden');
     syncChronicleControlUI();
     renderChronicle();
+    if (chronicleCatPillsEl) {
+      const activeChip = chronicleCatPillsEl.querySelector('.cat-chip.active');
+      if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+        activeChip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
     const sec = document.getElementById('terra-chronicle');
     if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -715,8 +826,27 @@
   // =========================================================================
   // 4. 通用高清大图灯箱
   // =========================================================================
+  function setLightboxZoom(zoomed) {
+    if (!lightboxViewport) return;
+    lightboxViewport.classList.toggle('is-zoomed', zoomed);
+    if (lightboxZoomBtn) {
+      lightboxZoomBtn.classList.toggle('active', zoomed);
+      lightboxZoomBtn.textContent = zoomed ? '还原 1x' : '放大 2x';
+    }
+    if (zoomed) {
+      requestAnimationFrame(() => {
+        lightboxViewport.scrollLeft = Math.max(0, (lightboxViewport.scrollWidth - lightboxViewport.clientWidth) / 2);
+        lightboxViewport.scrollTop = Math.max(0, (lightboxViewport.scrollHeight - lightboxViewport.clientHeight) / 2);
+      });
+    } else {
+      lightboxViewport.scrollLeft = 0;
+      lightboxViewport.scrollTop = 0;
+    }
+  }
+
   function openLightbox(src, caption) {
     if (!lightboxBackdrop) return;
+    setLightboxZoom(false);
     if (lightboxImg && src) lightboxImg.src = src;
     if (lightboxCaption && caption) lightboxCaption.textContent = caption;
     lightboxBackdrop.classList.remove('hidden');
@@ -725,8 +855,16 @@
 
   function closeLightbox() {
     if (!lightboxBackdrop) return;
+    setLightboxZoom(false);
     lightboxBackdrop.classList.add('hidden');
     document.body.style.overflow = '';
+  }
+
+  if (lightboxZoomBtn) {
+    lightboxZoomBtn.addEventListener('click', () => {
+      if (!lightboxViewport) return;
+      setLightboxZoom(!lightboxViewport.classList.contains('is-zoomed'));
+    });
   }
 
   filterBtns.forEach((btn) => {
