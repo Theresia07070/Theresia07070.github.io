@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《罗德岛干员入职档案 V2.0》在线规则书 // 罗德岛跑团档案馆</title>
+  <meta name="description" content="《罗德岛干员入职档案 V2.0》完整在线规则书阅读器，支持全书关键词搜索、30大泰拉种族检索筛选与 PRTS 实战战斗规则速查。" />
+  <link rel="stylesheet" href="css/site.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-link" title="返回罗德岛跑团档案馆首页">
+        <img src="assets/factions/logo_rhodes.png" alt="罗德岛徽标" class="brand-logo-img ri-logo-dark" />
+        <div class="brand-meta">
+          <span class="brand-name">罗德岛跑团档案馆</span>
+          <span class="brand-sub">OPERATOR ONBOARDING DOSSIER V2.0</span>
+        </div>
+      </a>
+
+      <nav class="site-nav" aria-label="主导航">
+        <a href="index.html" class="nav-link">首页门户</a>
+        <a href="world.html" class="nav-link">泰拉世界观与各国</a>
+        <a href="rules.html" class="nav-link active" id="nav-all-rules">V2.0 规则书</a>
+        <a href="rules.html#ch-9" class="nav-link" id="nav-combat-rules">PRTS 战斗规则</a>
+        <a href="index.html#downloads" class="nav-link">资料下载</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="qq-pill" data-copy-qq title="点击复制跑团 QQ 群号">
+          <span>QQ GROUP</span>
+          <strong>688127318</strong>
+        </button>
+        <a href="combat/index.html" class="btn btn-black btn-sm">PRTS 战斗终端 →</a>
+        <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="打开菜单" aria-expanded="false">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+    <a href="index.html" class="nav-link">首页门户</a>
+    <a href="world.html" class="nav-link">泰拉世界观与各国档案</a>
+    <a href="rules.html" class="nav-link active">V2.0 规则书全文</a>
+    <a href="rules.html#ch-9" class="nav-link">实战篇 · PRTS 战斗规则</a>
+    <a href="index.html#downloads" class="nav-link">开放资料下载</a>
+    <a href="combat/index.html" class="btn btn-black btn-sm">启动 PRTS 战斗终端（主持人）→</a>
+    <button type="button" class="btn btn-outline-dark btn-sm" data-copy-qq>复制跑团 QQ 群号：688127318</button>
+  </div>
+
+  <!-- 移动端侧栏遮罩与悬浮目录按钮 -->
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <button type="button" id="mobile-toc-fab" class="mobile-toc-fab">☰ 规则目录 / 检索</button>
+
+  <main>
+    <div class="rules-shell">
+      <!-- 左侧临床档案目录与全文搜索 -->
+      <aside id="rules-sidebar" class="rules-sidebar" aria-label="规则书目录与检索">
+        <div class="sidebar-search-wrap">
+          <input type="text" id="rules-search-input" class="sidebar-search-input" placeholder="全书检索：招架 / 萨卡兹 / 源能点..." autocomplete="off" />
+          <button type="button" id="rules-search-clear" class="sidebar-search-clear hidden" title="清空搜索">✕</button>
+        </div>
+
+        <div class="sidebar-quick-bar">
+          <button type="button" class="quick-jump-btn" data-jump-chapter="ch-3">30 种族档案</button>
+          <button type="button" class="quick-jump-btn" data-jump-chapter="ch-9">实战战斗篇</button>
+        </div>
+
+        <div class="toc-group-label">DOSSIER V2.0 // 章节目录</div>
+        <ul id="rules-toc" class="toc-list"></ul>
+      </aside>
+
+      <!-- 右侧临床纸张正文阅读区 -->
+      <div class="rules-main">
+        <div class="rules-topbar">
+          <div class="rules-breadcrumb" id="rules-breadcrumb">
+            ARCHIVES // <strong>罗德岛干员入职档案 V2.0</strong>
+          </div>
+          <div class="rules-top-actions">
+            <button type="button" id="btn-toggle-theme" class="btn btn-outline-dark btn-sm" title="切换白昼临床档案与夜间终端阅读模式">☾ 夜间终端</button>
+            <a href="downloads/rhodes-island-dossier-v2.0.pdf" download="罗德岛干员入职档案V2.0.pdf" class="btn btn-outline-dark btn-sm">下载 PDF</a>
+            <a href="downloads/terra-originium-character-sheet-v1.4.1.xlsm" download="星版泰拉源石纪元也许是全自动卡v1.4.1.xlsm" class="btn btn-blue btn-sm">下载全自动卡</a>
+          </div>
+        </div>
+
+        <section id="search-results-panel" class="search-results-panel hidden" aria-live="polite"></section>
+        <article id="rules-content"></article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <div class="brand-link" style="cursor:default;">
+            <img src="assets/factions/logo_rhodes.png" alt="罗德岛徽标" class="brand-logo-img" />
+            <div class="brand-meta">
+              <span class="brand-name">罗德岛跑团档案馆</span>
+              <span class="brand-sub">OFFICIAL QQ GROUP // 688127318</span>
+            </div>
+          </div>
+          <p class="footer-quote">
+            《罗德岛干员入职档案 V2.0》在线检索版 · 配套 PRTS 战术战斗终端随时开团。
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="index.html">首页门户</a>
+          <a href="world.html">泰拉世界观与各国</a>
+          <a href="rules.html">V2.0 在线规则书</a>
+          <a href="rules.html#ch-9">PRTS 战斗规则</a>
+          <a href="combat/index.html">PRTS 战斗终端</a>
+          <a href="index.html#downloads">资料下载</a>
+        </div>
+      </div>
+
+      <div class="disclaimer-box" role="note" aria-label="同人二次创作声明">
+        <div class="disclaimer-title">FAN-WORK DISCLAIMER // 非官方同人二次创作声明</div>
+        <p class="disclaimer-text">
+          本站（罗德岛跑团档案馆）及所载《罗德岛干员入职档案 V2.0》规则书、泰拉设定汇编、配套人物卡与 PRTS 战术战斗终端均为爱好者自发制作的<strong>非官方、非营利性同人二次创作项目</strong>，
+          仅供桌面角色扮演（TRPG）跑团同好免费交流与使用，严禁用于任何商业盈利用途。
+          《明日方舟》（Arknights）相关世界观、国家与势力标志、专有名词及原作设定之知识产权均归<strong>上海鹰角网络科技有限公司（Hypergryph）</strong>所有。
+          规则书整理：罗德岛跑团档案馆 · 杂鱼薯条（反馈建议 QQ：2367243184）；跑团交流群：688127318。
+        </p>
+      </div>
+
+      <div class="footer-bottom">
+        <span>RHODES ISLAND TRPG ARCHIVES // DOSSIER V2.0</span>
+        <span>FOR NON-COMMERCIAL FAN USE ONLY</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="data/rules-v2.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/rules-app.js"></script>
+</body>
+</html>

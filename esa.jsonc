@@ -1,0 +1,9 @@
+{
+  "name": "rhodes-island-trpg-archives",
+  "installCommand": "",
+  "buildCommand": "",
+  "assets": {
+    "directory": "./",
+    "notFoundStrategy": "404Page"
+  }
+}

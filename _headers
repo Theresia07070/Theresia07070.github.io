@@ -1,0 +1,19 @@
+# Cloudflare Pages headers for Rhodes Island TRPG Archives
+/*.html
+  Cache-Control: public, max-age=300, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/css/*
+  Cache-Control: public, max-age=3600
+
+/js/*
+  Cache-Control: public, max-age=3600
+
+/data/*
+  Cache-Control: public, max-age=3600
+
+/downloads/*
+  Cache-Control: public, max-age=86400
+  Content-Disposition: attachment

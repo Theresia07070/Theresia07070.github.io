@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>罗德岛跑团档案馆 // RHODES ISLAND TRPG ARCHIVES</title>
+  <meta name="description" content="罗德岛跑团档案馆官方门户——明日方舟同人跑团规则书《罗德岛干员入职档案 V2.0》、泰拉世界观与各国详档、全自动人物卡下载及 PRTS 主持人战斗终端。" />
+  <link rel="stylesheet" href="css/site.css" />
+</head>
+<body class="intro-lock">
+  <!-- ========== 罗德岛官方极简开幕动画 ========== -->
+  <div id="intro-overlay" class="intro-overlay" aria-label="罗德岛跑团档案馆启动画面">
+    <div class="intro-bg-grid"></div>
+    <div class="intro-top-rule"></div>
+    <div class="intro-watermark">RHODES ISLAND</div>
+    <div class="intro-corner tl">PRTS // ARCHIVE BOOT</div>
+    <div class="intro-corner tr">TERRA 1094.05.01</div>
+    <div class="intro-corner bl">NON-COMMERCIAL FAN TRPG</div>
+
+    <div class="intro-center">
+      <div class="intro-emblem-frame">
+        <img src="assets/factions/logo_rhodes.png" alt="Rhodes Island Emblem" class="intro-emblem-img" />
+      </div>
+      <div class="intro-brand">
+        <div class="intro-cn">罗德岛跑团档案馆</div>
+        <div class="intro-en">RHODES ISLAND TRPG ARCHIVES // DOSSIER V2.0</div>
+        <div class="intro-progress-track">
+          <div class="intro-progress-bar"></div>
+        </div>
+        <div id="intro-status" class="intro-status">RHODES ISLAND // INITIALIZING ARCHIVE LINK...</div>
+      </div>
+    </div>
+    <button id="btn-skip-intro" class="intro-skip" title="跳过启动动画 (Space / Esc)">SKIP // 进入档案馆 →</button>
+  </div>
+
+  <!-- ========== 洁净工业导航栏 ========== -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-link" title="罗德岛跑团档案馆首页">
+        <img src="assets/factions/logo_rhodes.png" alt="罗德岛徽标" class="brand-logo-img ri-logo-dark" />
+        <div class="brand-meta">
+          <span class="brand-name">罗德岛跑团档案馆</span>
+          <span class="brand-sub">RHODES ISLAND TRPG ARCHIVES</span>
+        </div>
+      </a>
+
+      <nav class="site-nav" aria-label="主导航">
+        <a href="index.html" class="nav-link active">首页门户</a>
+        <a href="world.html" class="nav-link">泰拉世界观与各国</a>
+        <a href="rules.html" class="nav-link">V2.0 规则书</a>
+        <a href="rules.html#ch-9" class="nav-link">PRTS 战斗规则</a>
+        <a href="#downloads" class="nav-link">资料下载</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="qq-pill" data-copy-qq title="点击复制跑团 QQ 群号">
+          <span>QQ GROUP</span>
+          <strong>688127318</strong>
+        </button>
+        <a href="combat/index.html" class="btn btn-black btn-sm">PRTS 战斗终端 →</a>
+        <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="打开菜单" aria-expanded="false">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+    <a href="index.html" class="nav-link active">首页门户</a>
+    <a href="world.html" class="nav-link">泰拉世界观与各国档案</a>
+    <a href="rules.html" class="nav-link">V2.0 规则书全文</a>
+    <a href="rules.html#ch-9" class="nav-link">实战篇 · PRTS 战斗规则</a>
+    <a href="#downloads" class="nav-link">开放资料下载</a>
+    <a href="combat/index.html" class="btn btn-black btn-sm">启动 PRTS 战斗终端（主持人）→</a>
+    <button type="button" class="btn btn-outline-dark btn-sm" data-copy-qq>复制跑团 QQ 群号：688127318</button>
+  </div>
+
+  <!-- ========== 主内容区（明暗强对比节奏） ========== -->
+  <main>
+    <!-- 00 // 漆黑剧场首屏 -->
+    <section class="hero-theater">
+      <img src="assets/factions/logo_rhodes.png" alt="" class="hero-bg-emblem" aria-hidden="true" />
+      <div class="hero-bg-word" aria-hidden="true">RHODES</div>
+
+      <div class="container hero-layout">
+        <div>
+          <div class="hero-kicker">
+            <span class="pill-solid">DOSSIER V2.0</span>
+            <span>RHODES ISLAND PHARMACEUTICALS // TRPG PORTAL</span>
+          </div>
+
+          <h1 class="hero-title">
+            罗德岛跑团档案馆
+          </h1>
+          <div class="hero-en-title">OPERATOR ONBOARDING DOSSIER &amp; PRTS TACTICAL ARCHIVE</div>
+          <p class="hero-lead">
+            基于《明日方舟》泰拉大陆构建的原创同人桌面角色扮演（TRPG）社群官网与规则档案库。
+            在此查阅 <strong>《罗德岛干员入职档案 V2.0》</strong> 完整规则、探索 <strong>泰拉主要国家官方设定与标志图谱</strong>、
+            下载全自动人物卡，或直接启动面向主持人（苦难陈述者 S.N.）开放的 <strong>PRTS 战术战斗终端</strong>。
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="rules.html" class="btn btn-yellow btn-lg">查阅 V2.0 规则书</a>
+            <a href="world.html" class="btn btn-outline-light btn-lg">探索泰拉世界观与各国</a>
+            <a href="combat/index.html" class="btn btn-blue btn-lg">启动 PRTS 战斗终端 →</a>
+          </div>
+
+          <div class="hero-metrics">
+            <div class="hero-metric">
+              <strong>1d100</strong>
+              <span>统一核心判定</span>
+            </div>
+            <div class="hero-metric">
+              <strong data-countup="30">30</strong>
+              <span>可选泰拉种族</span>
+            </div>
+            <div class="hero-metric">
+              <strong data-countup="16" data-suffix="+">16+</strong>
+              <span>泰拉国家档案</span>
+            </div>
+            <div class="hero-metric">
+              <strong data-countup="1094">1094</strong>
+              <span>入职档案基准年</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧洁净白色临床档案卡（黑白强烈反差） -->
+        <aside class="hero-dossier" aria-label="档案注册摘要">
+          <div class="dossier-top-row">
+            <img src="assets/factions/logo_rhodes.png" alt="Rhodes Island" class="dossier-mini-logo ri-logo-dark" />
+            <div class="dossier-id-block">
+              <span class="code">ARCHIVE // RI-TRPG-V2</span>
+              <span class="sub">OPERATOR ONBOARDING REGISTRY</span>
+            </div>
+          </div>
+
+          <table class="dossier-spec-table">
+            <tbody>
+              <tr>
+                <th>规则全书</th>
+                <td>罗德岛干员入职档案 V2.0（含战斗篇）</td>
+              </tr>
+              <tr>
+                <th>签发部门</th>
+                <td>罗德岛人事部 · 凯尔希医生办公室</td>
+              </tr>
+              <tr>
+                <th>生效纪年</th>
+                <td>泰拉历 1094 年 5 月 1 日</td>
+              </tr>
+              <tr>
+                <th>行动主持</th>
+                <td>苦难陈述者（Suffering Narrator / S.N.）</td>
+              </tr>
+              <tr>
+                <th>规则编纂</th>
+                <td>罗德岛跑团档案馆 · 杂鱼薯条</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="dossier-qq-strip">
+            <div>
+              <span class="lbl">OFFICIAL QQ GROUP // 跑团交流群</span>
+              <div class="num">688127318</div>
+            </div>
+            <button type="button" class="btn btn-yellow btn-sm" data-copy-qq>复制群号</button>
+          </div>
+
+          <div class="dossier-foot-bar">
+            <span>STATUS: OPEN ACCESS</span>
+            <button type="button" class="replay-btn" data-replay-intro>↻ 重播开幕动画</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 动态工业数据标尺带 (Kinetic Ticker Tape) -->
+    <div class="kinetic-ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span class="ticker-item"><b>RHODES ISLAND</b> // TRPG ARCHIVES &nbsp;+&nbsp; <b>DOSSIER V2.0</b> // TERRA CALENDAR 1094 &nbsp;+&nbsp; <b>PRTS</b> // TACTICAL TERMINAL OPEN &nbsp;+&nbsp; <b>QQ GROUP</b> // 688127318 &nbsp;+&nbsp; <b>30 RACES</b> // 16 NATIONS ATLAS &nbsp;+</span>
+        <span class="ticker-item"><b>RHODES ISLAND</b> // TRPG ARCHIVES &nbsp;+&nbsp; <b>DOSSIER V2.0</b> // TERRA CALENDAR 1094 &nbsp;+&nbsp; <b>PRTS</b> // TACTICAL TERMINAL OPEN &nbsp;+&nbsp; <b>QQ GROUP</b> // 688127318 &nbsp;+&nbsp; <b>30 RACES</b> // 16 NATIONS ATLAS &nbsp;+</span>
+      </div>
+    </div>
+
+    <!-- 01 // 纯白档案区：规则核心亮点 -->
+    <section class="band-light">
+      <div class="container">
+        <div class="section-head">
+          <div data-reveal="curtain">
+            <span class="section-index-label">INDEX 01 // SYSTEM ARCHITECTURE</span>
+            <h2 class="section-title">专为泰拉叙事与实战打磨的规则架构</h2>
+          </div>
+          <a href="rules.html" class="btn btn-outline-dark btn-sm">打开在线规则全书 →</a>
+        </div>
+
+        <div class="editorial-4grid">
+          <article class="editorial-cell" data-reveal="up" style="--stagger:0ms">
+            <div class="cell-num">01<span>RACES</span></div>
+            <h3>30 大泰拉种族与矿石病</h3>
+            <p>
+              从菲林、乌萨斯、萨卡兹、萨科塔、龙、麒麟、阿戈尔到海嗣、兽主与巨兽，完整配备血脉加成、人事部批注与矿石病四阶段评估。
+            </p>
+          </article>
+
+          <article class="editorial-cell" data-reveal="up" style="--stagger:70ms">
+            <div class="cell-num">02<span>TACTICS</span></div>
+            <h3>无装备表 · 自由战术动作</h3>
+            <p>
+              废除繁琐武器品级表。将敌人推下高台、架设掩体、绊摔压制等临场创意均可消耗 AP 发起「战术动作」，由 S.N. 以奖励骰裁定。
+            </p>
+          </article>
+
+          <article class="editorial-cell" data-reveal="up" style="--stagger:140ms">
+            <div class="cell-num">03<span>DEFENSE</span></div>
+            <h3>闪避 × 招架反击双轨制</h3>
+            <p>
+              闪避可专精成长追求零伤规避，招架反击则以稳健减伤换取免费反击；大成功附带破防、击退、缴械等「余韵」，攻防博弈清晰干脆。
+            </p>
+          </article>
+
+          <article class="editorial-cell" data-reveal="up" style="--stagger:210ms">
+            <div class="cell-num">04<span>ARTS &amp; SKILLS</span></div>
+            <h3>源石技艺 × 战技双轨保底</h3>
+            <p>
+              三词条构筑的源石技艺与 80 点专精解锁的 5 栏自创「战技」完全平级；检定失败累计 3 点源能点或战意点可改判成功，兼顾爽感与稳定。
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 // 浅灰网格纸区：新人入职 3 步 -->
+    <section class="band-paper">
+      <div class="container">
+        <div class="section-head">
+          <div data-reveal="curtain">
+            <span class="section-index-label">INDEX 02 // ONBOARDING PROTOCOL</span>
+            <h2 class="section-title">新晋干员三步入职指南</h2>
+            <p class="section-desc">无论你是否玩过《明日方舟》或跑过团，按以下步骤十分钟即可开启你的泰拉冒险。</p>
+          </div>
+          <button type="button" class="btn btn-black btn-sm" data-copy-qq>复制 QQ 群：688127318</button>
+        </div>
+
+        <div class="onboarding-grid">
+          <div class="onboard-item" data-reveal="up" style="--stagger:0ms">
+            <span class="onboard-step">PROTOCOL // 01</span>
+            <h3>速览泰拉地图、年表与主要国家</h3>
+            <p>
+              查阅官方泰拉地图、《大地巡旅》总体编年史与 16 国详档（含官方标志、历史大事与移动城市），为你的干员挑选心仪的出身背景。
+            </p>
+            <div>
+              <a href="world.html" class="btn btn-outline-dark btn-sm">进入泰拉世界观 →</a>
+            </div>
+          </div>
+
+          <div class="onboard-item" data-reveal="up" style="--stagger:90ms">
+            <span class="onboard-step">PROTOCOL // 02</span>
+            <h3>选定种族并填写全自动干员卡</h3>
+            <p>
+              在 V2.0 在线规则书中检索 30 种族、属性、源石技艺与技能体系，下载配套 <code>.xlsm</code> 表格自动推算衍生战斗数值。
+            </p>
+            <div>
+              <a href="rules.html#ch-3" class="btn btn-outline-dark btn-sm">查阅 30 种族档案 →</a>
+            </div>
+          </div>
+
+          <div class="onboard-item" data-reveal="up" style="--stagger:180ms">
+            <span class="onboard-step">PROTOCOL // 03</span>
+            <h3>加入档案馆群聊，联络苦难陈述者</h3>
+            <p>
+              加入 QQ 群 <strong>688127318</strong> 提交角色卡给苦难陈述者（S.N.）审卡入列，随时参与站内开团或主持自己的泰拉模组。
+            </p>
+            <div>
+              <button type="button" class="btn btn-black btn-sm" data-copy-qq>一键复制群号 688127318</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 // 漆黑终端剧场区：PRTS 战斗程序开放 -->
+    <section class="band-dark">
+      <div class="container combat-split">
+        <div data-reveal="up">
+          <span class="section-index-label" style="color: var(--ak-yellow);">INDEX 03 // OPEN TACTICAL MODULE</span>
+          <h2 class="section-title" style="color:#ffffff;">PRTS 战术战斗终端 V2.0（主持人专用）</h2>
+          <p class="section-desc" style="max-width: none; margin-top: 12px;">
+            为苦难陈述者（S.N.）打造的纯前端实时战术战棋与控场面板，深度同步《入职档案 V2.0》实战篇规则。
+            无需下载安装客户端，打开浏览器即可直接建图开战。
+          </p>
+
+          <ul class="combat-bullet-grid">
+            <li>多文件夹战役地图库（本地 IndexedDB 保存）</li>
+            <li>原生导入《星版全自动卡 .xlsm》及干员头像</li>
+            <li>障碍 / 高台 1·2 级 / 天灾 / 掩体 / 水域地形画笔</li>
+            <li>攻击指向瞬间弹出【招架反击 / 闪避】双轨结算</li>
+            <li>按战场机动自动排序的先攻顺位时间轴与 AP 重置</li>
+            <li>内置敌方 AI 自主判定与 1d100 快速检定器</li>
+          </ul>
+
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <a href="combat/index.html" class="btn btn-yellow btn-lg">启动 PRTS 战斗终端 →</a>
+            <a href="rules.html#ch-9" class="btn btn-outline-light btn-lg">阅读实战篇规则</a>
+          </div>
+        </div>
+
+        <div class="combat-spec-card" data-reveal="up" style="--stagger:120ms">
+          <div>
+            <div class="combat-spec-head">
+              <span>MODULE // PRTS-COMBAT-V2</span>
+              <span>CLIENT-SIDE READY</span>
+            </div>
+            <p style="font-size: 13.8px; color: rgba(255,255,255,0.72); margin-top: 16px; line-height: 1.82;">
+              所有战役底图、自建干员与敌人数值均安全保存在主持人本地浏览器中，彼此独立互不覆盖；
+              同时支持导出 <code>.json</code> 战局文件，便于在群内与其他主持人共享地图模板或接力带团。
+            </p>
+          </div>
+
+          <div class="combat-stat-row">
+            <div class="combat-stat-box">
+              <strong>V2.0</strong>
+              <span>规则全同步</span>
+            </div>
+            <div class="combat-stat-box">
+              <strong>XLSM</strong>
+              <span>一键导车卡</span>
+            </div>
+            <div class="combat-stat-box">
+              <strong>JSON</strong>
+              <span>战局可分享</span>
+            </div>
+          </div>
+
+          <div style="font-family:var(--font-mono); font-size:11px; color:rgba(255,255,255,0.45); border-top:1px solid var(--line-dark); padding-top:12px;">
+            NOTE // 建议主持人使用电脑端 Chrome / Edge 全屏打开并共享屏幕带团，顶部可随时点击「← 返回官网」。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 // 纯白档案区：资料开放下载 -->
+    <section class="band-light" id="downloads">
+      <div class="container">
+        <div class="section-head">
+          <div data-reveal="curtain">
+            <span class="section-index-label">INDEX 04 // OPEN REPOSITORY</span>
+            <h2 class="section-title">开放资料下载</h2>
+            <p class="section-desc">规则全书离线精排版 PDF 与配套自动计算干员卡，向所有跑团爱好者免费开放。</p>
+          </div>
+        </div>
+
+        <div class="download-grid">
+          <article class="download-plate" data-reveal="up" style="--stagger:0ms">
+            <div>
+              <div class="download-head">
+                <div>
+                  <h3>《罗德岛干员入职档案 V2.0》完整精排版</h3>
+                  <p>
+                    完整离线版规则全书，收录序章邀请函、泰拉基础设定、30 大泰拉种族详档、体能与心智属性、矿石病四阶段评估、源石技艺词条构筑、社会职业、五大类技能体系与完整的 PRTS 战术战斗系统。
+                  </p>
+                </div>
+                <span class="file-ext-tag">PDF</span>
+              </div>
+            </div>
+            <div class="download-foot">
+              <span class="file-meta">VERSION: V2.0 · SIZE: 1.54 MB</span>
+              <div style="display:flex; gap:8px;">
+                <a href="rules.html" class="btn btn-outline-dark btn-sm">在线阅读</a>
+                <a href="downloads/rhodes-island-dossier-v2.0.pdf" download="罗德岛干员入职档案V2.0.pdf" class="btn btn-black btn-sm">下载 PDF ↓</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="download-plate" data-reveal="up" style="--stagger:100ms">
+            <div>
+              <div class="download-head">
+                <div>
+                  <h3>《星版泰拉源石纪元全自动卡 v1.4.1》</h3>
+                  <p>
+                    本规则专属配套干员人物卡表格（内置自动算值公式与干员头像框）。填写完毕即可自动生成血量、攻术、技力与先攻等全部战斗参数，并可直接导入本站 <strong>PRTS 战术战斗终端</strong> 一键部署上场。
+                  </p>
+                </div>
+                <span class="file-ext-tag blue">XLSM</span>
+              </div>
+            </div>
+            <div class="download-foot">
+              <span class="file-meta">VERSION: v1.4.1 · SIZE: 158 KB</span>
+              <a href="downloads/terra-originium-character-sheet-v1.4.1.xlsm" download="星版泰拉源石纪元也许是全自动卡v1.4.1.xlsm" class="btn btn-blue btn-sm">下载人物卡 ↓</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== 页脚与同人二创声明 ========== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <div class="brand-link" style="cursor:default;">
+            <img src="assets/factions/logo_rhodes.png" alt="罗德岛徽标" class="brand-logo-img" />
+            <div class="brand-meta">
+              <span class="brand-name">罗德岛跑团档案馆</span>
+              <span class="brand-sub">OFFICIAL QQ GROUP // 688127318</span>
+            </div>
+          </div>
+          <p class="footer-quote">
+            “这片大地从未温柔地对待任何人，但正因如此，我们才更应该温柔地对待彼此。”
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="index.html">首页门户</a>
+          <a href="world.html">泰拉世界观与各国</a>
+          <a href="rules.html">V2.0 在线规则书</a>
+          <a href="rules.html#ch-9">PRTS 战斗规则</a>
+          <a href="combat/index.html">PRTS 战斗终端</a>
+          <a href="#downloads">资料下载</a>
+        </div>
+      </div>
+
+      <div class="disclaimer-box" role="note" aria-label="同人二次创作声明">
+        <div class="disclaimer-title">FAN-WORK DISCLAIMER // 非官方同人二次创作声明</div>
+        <p class="disclaimer-text">
+          本站（罗德岛跑团档案馆）及所载《罗德岛干员入职档案 V2.0》规则书、泰拉设定汇编、配套人物卡与 PRTS 战术战斗终端均为爱好者自发制作的<strong>非官方、非营利性同人二次创作项目</strong>，
+          仅供桌面角色扮演（TRPG）跑团同好免费交流与使用，严禁用于任何商业盈利用途。
+          《明日方舟》（Arknights）相关世界观、国家与势力标志、专有名词及原作设定之知识产权均归<strong>上海鹰角网络科技有限公司（Hypergryph）</strong>所有。
+          规则书整理：罗德岛跑团档案馆 · 杂鱼薯条（反馈建议 QQ：2367243184）；跑团交流群：688127318。
+        </p>
+      </div>
+
+      <div class="footer-bottom">
+        <span>RHODES ISLAND TRPG ARCHIVES // DOSSIER V2.0</span>
+        <span>FOR NON-COMMERCIAL FAN USE ONLY</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/common.js"></script>
+</body>
+</html>

@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRTS // 罗德岛战术战斗终端 V2.0</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- ========== 罗德岛标志开幕动画 ========== -->
+  <div id="intro-overlay" class="intro-overlay" aria-label="PRTS 启动画面">
+    <div class="intro-bg-grid"></div>
+    <div class="intro-diag-bar"></div>
+    <div class="intro-scanline"></div>
+
+    <div class="intro-center">
+      <div class="ri-emblem-wrap">
+        <svg class="ri-emblem-svg" viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <path id="ri-oath-circle" d="M 130,130 m -104,0 a 104,104 0 1,1 208,0 a 104,104 0 1,1 -208,0" />
+          </defs>
+          <circle class="emblem-outer-track" cx="130" cy="130" r="118" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
+          <circle class="emblem-outer-dash" cx="130" cy="130" r="92" stroke="rgba(255,255,255,0.26)" stroke-width="1" stroke-dasharray="3 5" />
+          <g class="emblem-oath-group">
+            <text fill="rgba(241,245,249,0.68)" font-family="Consolas, 'Segoe UI', sans-serif" font-size="8.6" font-weight="600" letter-spacing="3.6">
+              <textPath href="#ri-oath-circle" startOffset="2%">MAY I ENJOY MY LIFE AND PRACTICE MY ART  ·  RHODES ISLAND PHARMACEUTICALS  ·</textPath>
+            </text>
+          </g>
+          <path class="emblem-ticks" d="M130 4V16M130 244V256M4 130H16M244 130H256" stroke="#ffd000" stroke-width="1.8" />
+          <polygon class="emblem-shield-outer" points="130,36 218,130 130,224 42,130" fill="#0c0f14" stroke="#f8fafc" stroke-width="2.6" />
+          <polygon class="emblem-shield-inner" points="130,49 205,130 130,211 55,130" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1" />
+          <path class="emblem-wings" d="M68 130H82M178 130H192" stroke="#22bbff" stroke-width="2" />
+          <polygon class="emblem-top-gem" points="130,57 134,62 130,67 126,62" fill="#ffd000" />
+          <g class="emblem-rook-group">
+            <path d="M 101 80 H 112 V 91 H 123 V 80 H 137 V 91 H 148 V 80 H 159 V 102 L 151 110 V 150 L 160 158 V 168 H 100 V 158 L 109 150 V 110 L 101 102 Z" fill="#f8fafc" />
+            <rect x="94" y="172" width="72" height="8" fill="#f8fafc" />
+            <path d="M126 116 H134 V127 H145 V135 H134 V146 H126 V135 H115 V127 H126 Z" fill="#0c0f14" />
+            <rect x="128.5" y="129.5" width="3" height="3" fill="#22bbff" />
+            <line x1="106" y1="154" x2="154" y2="154" stroke="#0c0f14" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+      <div class="intro-brand">
+        <div class="intro-en">RHODES ISLAND</div>
+        <div class="intro-sub-en">PHARMACEUTICALS INC. // PRTS TACTICAL ARCHIVE</div>
+        <div class="intro-progress-track">
+          <div class="intro-progress-bar"></div>
+        </div>
+        <div id="intro-status" class="intro-status">INITIALIZING NEURAL LINK...</div>
+      </div>
+    </div>
+    <button id="btn-skip-intro" class="intro-skip" title="跳过启动动画 (Space)">SKIP // 进入档案馆 →</button>
+  </div>
+
+  <!-- ======================================================================
+       视图 1：罗德岛战术地图文件管理器 (启动默认首页)
+       ====================================================================== -->
+  <div id="file-manager-view" class="fm-view">
+    <header class="fm-header">
+      <div class="brand-chip" id="btn-fm-replay-intro" title="点击重播罗德岛启动动画">
+        <svg class="mini-ri-icon" viewBox="0 0 36 36" fill="none">
+          <polygon points="18,2 34,18 18,34 2,18" fill="#10141b" stroke="#f8fafc" stroke-width="1.8" />
+          <path d="M12 11 H15 V14 H17 V11 H19 V14 H21 V11 H24 V16 L22 18 V24 H14 V18 L12 16 Z" fill="#f8fafc" />
+          <rect x="16.8" y="17.2" width="2.4" height="5.2" fill="#0c0f14" />
+          <rect x="15.4" y="18.6" width="5.2" height="2.4" fill="#0c0f14" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-code">RHODES ISLAND</span>
+          <span class="brand-sub">PRTS // 战术地图档案馆</span>
+        </div>
+      </div>
+
+      <div class="fm-header-actions">
+        <a href="../index.html" class="btn btn-ghost btn-sm nav-back-site" title="返回罗德岛跑团档案馆官网">← 返回官网</a>
+        <a href="../rules.html#ch-9" class="btn btn-ghost btn-sm nav-back-site" target="_blank" rel="noopener" title="新窗口查阅 V2.0 PRTS 实战战斗规则">规则速查 ↗</a>
+        <button id="btn-fm-open-roster" class="btn btn-accent-ghost btn-sm" title="浏览干员与敌人档案、查看六边形能力图与导入Excel">干员与敌人库</button>
+        <label class="btn btn-ghost btn-sm file-btn" title="从本地 .json 战局文件导入为新地图">
+          <span>导入战局 (.json)</span>
+          <input type="file" id="input-fm-import-json" accept=".json" hidden />
+        </label>
+        <button id="btn-fm-new-folder" class="btn btn-ghost btn-sm">+ 新建文件夹</button>
+        <button id="btn-fm-new-map" class="btn btn-yellow btn-sm">+ 新建地图</button>
+      </div>
+    </header>
+
+    <div class="fm-body">
+      <!-- 左侧文件夹树 -->
+      <aside class="fm-sidebar">
+        <div class="fm-sidebar-title">DIRECTORY // 战役文件夹</div>
+        <div id="fm-folder-list" class="fm-folder-list"></div>
+      </aside>
+
+      <!-- 右侧地图底图卡片区 -->
+      <main class="fm-main">
+        <div class="fm-toolbar">
+          <div class="fm-breadcrumb">
+            <span class="fm-crumb-prefix">SECTOR //</span>
+            <h2 id="fm-current-folder-name">全部地图</h2>
+            <span id="fm-map-count" class="fm-count-pill">0 份地图</span>
+          </div>
+          <div class="fm-search-wrap">
+            <input type="text" id="fm-search" placeholder="搜索地图名称..." />
+          </div>
+        </div>
+        <div id="fm-map-grid" class="fm-map-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       视图 2：PRTS 实时战术战斗界面
+       ====================================================================== -->
+  <div id="battle-view" class="battle-view hidden">
+    <!-- 顶部极简工业风主栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm nav-back-site" title="返回罗德岛跑团档案馆官网">← 返回官网</a>
+        <button id="btn-back-fm" class="btn btn-ghost btn-sm" title="返回战术地图库（未保存将自动弹窗提示）">← 地图库</button>
+        <div class="map-doc-badge">
+          <span id="active-folder-name" class="doc-folder">文件夹</span>
+          <span class="doc-slash">/</span>
+          <strong id="active-map-name" class="doc-name">未命名地图</strong>
+          <span id="dirty-indicator" class="dirty-pill saved">✓ 已保存</span>
+        </div>
+        <button id="btn-save-map" class="btn btn-accent-ghost btn-sm" title="保存当前地图 (Ctrl+S)">保存</button>
+        <button id="btn-save-as-map" class="btn btn-ghost btn-sm" title="另存为新地图到指定文件夹">另存为</button>
+      </div>
+
+      <div class="topbar-right">
+        <label class="btn btn-ghost btn-sm file-btn" title="更换或导入本地图片作为地图底图">
+          <span>导入底图</span>
+          <input type="file" id="input-map-bg" accept="image/*" hidden />
+        </label>
+        <button id="btn-clear-bg" class="btn btn-ghost btn-sm" title="恢复默认罗德岛战术蓝图底图" style="display:none;">移除底图</button>
+
+        <button id="btn-battle-open-roster" class="btn btn-accent-ghost btn-sm" title="打开干员与敌人档案库（看六边形能力图/源石技艺/Excel导入）">干员/敌人库</button>
+
+        <button id="btn-add-unit" class="btn btn-yellow btn-sm">+ 部署单位</button>
+
+        <button id="btn-enemy-ai" class="btn btn-crimson-ghost btn-sm" title="让当前行动或选中的敌人根据战场态势自主决定检定并掷骰">敌方AI判定</button>
+
+        <button id="btn-enemy-range-mode" class="btn btn-ghost btn-sm" title="切换敌人暗红色向心圆显示模式">范围: 聚焦</button>
+
+        <button id="btn-toggle-dice" class="btn btn-ghost btn-sm" title="打开 V2.0 1d100 快速检定器">1d100</button>
+
+        <div class="dropdown-wrap">
+          <button id="btn-scene-menu" class="btn btn-ghost btn-sm">更多 ▾</button>
+          <div id="scene-dropdown" class="dropdown-menu hidden">
+            <button id="btn-export-json" class="dropdown-item">导出为 .json 文件</button>
+            <button id="btn-replay-intro" class="dropdown-item">重播罗德岛开幕动画</button>
+            <div class="dropdown-sep"></div>
+            <button id="btn-clear-terrain" class="dropdown-item">清空全部地形要素</button>
+            <button id="btn-clear-all" class="dropdown-item danger">清空全部单位与要素</button>
+          </div>
+        </div>
+
+        <button id="btn-help" class="btn btn-icon btn-ghost" title="快捷键与操作说明">?</button>
+      </div>
+    </header>
+
+    <!-- 醒目的独立先攻顺位时间轴 -->
+    <section class="initiative-bar" aria-label="行动先攻顺位">
+      <div class="init-turn-box">
+        <div class="round-chip">
+          <span class="round-label">ROUND</span>
+          <strong id="round-num">01</strong>
+        </div>
+        <div class="turn-btns">
+          <button id="btn-next-turn" class="btn-turn-next" title="推进到下一顺位单位行动，全员完成后自动进入下一回合并重置 AP">
+            <span>下一行动</span>
+            <i class="arrow-tri">▸</i>
+          </button>
+          <button id="btn-next-round" class="btn-turn-round" title="直接进入下一回合并重置全员 AP">新回合</button>
+        </div>
+      </div>
+      <div class="init-rail-label">先攻<br/>顺序</div>
+      <button type="button" id="btn-init-left" class="init-scroll-btn hidden" title="向左滚动查看行动顺序">‹</button>
+      <div id="initiative-strip" class="initiative-strip" title="按战场机动排序 · 滚轮/拖动/左右按钮滚动 · 左键聚焦 · 右键打开数值档案"></div>
+      <button type="button" id="btn-init-right" class="init-scroll-btn hidden" title="向右滚动查看行动顺序">›</button>
+    </section>
+
+    <!-- 左侧极简悬浮工具栏 -->
+    <aside class="left-dock" aria-label="战术工具栏">
+      <div class="dock-group">
+        <button class="dock-btn active" data-tool="select" title="选择 / 拖动移动 (V)&#10;左键拖动棋子，右键单位看数值，右键地形可删除">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 9-6.5 1.5L10 20 5 3z"/></svg>
+          <span>移动</span>
+        </button>
+        <button class="dock-btn" data-tool="attack" title="攻击指向 (A)&#10;指向任意单位瞬间弹出「招架反击 / 闪避」大字选择">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+          <span>指向</span>
+        </button>
+        <button class="dock-btn" data-tool="pan" title="拖动画布视野 (Space / 中键)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>
+          <span>视野</span>
+        </button>
+      </div>
+
+      <div class="dock-sep"></div>
+
+      <div class="dock-group">
+        <div class="dock-label">要素</div>
+        <button class="dock-btn terrain-btn" data-tool="terrain:obstacle" title="障碍物 / 实体墙 (1)&#10;左键绘制，右键直接擦除">
+          <span class="swatch swatch-obstacle"></span>
+          <span>障碍</span>
+        </button>
+        <button class="dock-btn terrain-btn" data-tool="terrain:high1" title="高台 Lv.1 (2)&#10;高一级远程+2；左键绘制，右键擦除">
+          <span class="swatch swatch-high1">H1</span>
+          <span>高台1</span>
+        </button>
+        <button class="dock-btn terrain-btn" data-tool="terrain:high2" title="高台 Lv.2 (3)&#10;高两级奖励骰+3；左键绘制，右键擦除">
+          <span class="swatch swatch-high2">H2</span>
+          <span>高台2</span>
+        </button>
+        <button class="dock-btn terrain-btn" data-tool="terrain:catastrophe" title="天灾区 / 源石污染 (4)&#10;左键绘制，右键擦除">
+          <span class="swatch swatch-catastrophe"></span>
+          <span>天灾</span>
+        </button>
+        <button class="dock-btn terrain-btn" data-tool="terrain:cover" title="临时掩体 (5)&#10;左键绘制，右键擦除">
+          <span class="swatch swatch-cover"></span>
+          <span>掩体</span>
+        </button>
+        <button class="dock-btn terrain-btn" data-tool="terrain:water" title="水域 (6)&#10;左键绘制，右键擦除">
+          <span class="swatch swatch-water"></span>
+          <span>水域</span>
+        </button>
+        <button class="dock-btn terrain-btn erase-btn" data-tool="terrain:erase" title="擦除地形要素 (E)&#10;点击或涂抹删除障碍物、高台、天灾区等">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 20H7L3 16l9-9 8 8-4 5"/><line x1="14" y1="7" x2="19" y2="12"/></svg>
+          <span>擦除</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 模式提示条 -->
+    <div id="mode-banner" class="mode-banner hidden">
+      <span class="pulse-dot"></span>
+      <span id="mode-banner-text"></span>
+      <button id="btn-cancel-mode" class="btn-inline-cancel">ESC 返回</button>
+    </div>
+
+    <!-- 主战术画布 -->
+    <main class="canvas-stage">
+      <canvas id="tactical-canvas"></canvas>
+    </main>
+
+    <!-- ★ 被指向目标头像旁即时弹出的大字双模式浮窗 ★
+         - 干员指向敌人：选择【常规攻击 / 源石技艺 / 专精战技】同时判定 + 敌方AI随机自主格挡或闪避
+         - 敌人指向干员：干员大字自主选择【招架反击 / 闪避】 -->
+    <div id="defense-popover" class="defense-popover hidden" role="dialog" aria-label="战术指向操作选择">
+      <div class="def-pop-head">
+        <span id="def-pop-tag" class="def-pop-tag">受击应对</span>
+        <strong id="def-pop-target">目标</strong>
+      </div>
+      <div id="def-pop-range-warn" class="def-pop-range-warn hidden"></div>
+
+      <!-- 模式 A：敌人指向干员 -> 干员大字自主选择招架反击或闪避 -->
+      <div id="def-pane-defense">
+        <div class="def-pop-choices">
+          <button id="btn-def-parry" class="def-big-btn parry">
+            <span class="def-big-title">招架反击</span>
+            <span id="def-parry-val" class="def-big-sub">技能 65</span>
+          </button>
+          <button id="btn-def-dodge" class="def-big-btn dodge">
+            <span class="def-big-title">闪 避</span>
+            <span id="def-dodge-val" class="def-big-sub">闪避 45</span>
+          </button>
+        </div>
+        <div class="def-pop-footer">
+          <button id="btn-def-tank" class="def-sub-btn">硬吃 / 直接输伤害</button>
+          <button id="btn-def-ai" class="def-sub-btn ai hidden">AI 随机应对</button>
+        </div>
+      </div>
+
+      <!-- 模式 B：干员指向敌人 -> 干员选择 源石技艺 / 战技 / 常规攻击（点击同时判定 + 敌人AI随机格挡/闪避） -->
+      <div id="def-pane-operator" class="hidden">
+        <div class="op-act-top">
+          <button id="btn-op-basic" class="op-act-btn basic">
+            <span class="op-act-title">常规攻击</span>
+            <span id="op-basic-sub" class="op-act-sub">1 AP · 战斗判定</span>
+          </button>
+          <button id="btn-op-arts-basic" class="op-act-btn arts">
+            <span id="op-arts-name" class="op-act-title">源石技艺</span>
+            <span id="op-arts-sub" class="op-act-sub">2 AP · 2 SP 基础</span>
+          </button>
+          <button id="btn-op-arts-full" class="op-act-btn arts-full">
+            <span class="op-act-title">完全施法</span>
+            <span class="op-act-sub">3 AP · 4 SP 超载</span>
+          </button>
+        </div>
+        <div class="op-skills-section">
+          <div class="op-skills-lbl">专精战技（2 AP · 点击立刻判定 + 敌方AI随机应对）</div>
+          <div id="op-skills-list" class="op-skills-list"></div>
+        </div>
+        <div class="def-pop-footer">
+          <button id="btn-op-direct-dmg" class="def-sub-btn">跳过判定 · 直接输伤害</button>
+          <button id="btn-op-direct-heal" class="def-sub-btn heal hidden">直接治疗回血</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 地图格子快捷右键菜单（删除/修改地形要素） -->
+    <div id="cell-context-menu" class="cell-context-menu hidden">
+      <div id="cell-menu-title" class="cell-menu-head">坐标 A1</div>
+      <button id="btn-cell-delete-terrain" class="cell-menu-item danger">✕ 删除此处地形要素</button>
+      <div class="dropdown-sep"></div>
+      <button class="cell-menu-item" data-cell-paint="obstacle">设为 障碍物</button>
+      <button class="cell-menu-item" data-cell-paint="high1">设为 高台 Lv.1</button>
+      <button class="cell-menu-item" data-cell-paint="high2">设为 高台 Lv.2</button>
+      <button class="cell-menu-item" data-cell-paint="catastrophe">设为 天灾区</button>
+      <button class="cell-menu-item" data-cell-paint="cover">设为 临时掩体</button>
+      <button class="cell-menu-item" data-cell-paint="water">设为 水域</button>
+    </div>
+
+    <!-- 左下角地图参数条 -->
+    <div class="bottom-left-hud">
+      <div class="hud-item">
+        <span class="hud-k">GRID</span>
+        <input type="range" id="range-grid-size" min="36" max="120" value="64" step="2" />
+        <span id="lbl-grid-size" class="hud-v">64px</span>
+      </div>
+      <div class="hud-sep"></div>
+      <label class="hud-toggle" title="拖动单位时自动吸附至格子中心">
+        <input type="checkbox" id="chk-snap-grid" checked />
+        <span>吸附</span>
+      </label>
+      <label class="hud-toggle" title="显示或隐藏战术坐标网格">
+        <input type="checkbox" id="chk-show-grid" checked />
+        <span>网格</span>
+      </label>
+      <div class="hud-sep"></div>
+      <span id="lbl-zoom" class="hud-v">100%</span>
+      <button id="btn-reset-view" class="btn-mini" title="居中并重置视角">重置视角</button>
+    </div>
+
+    <!-- 右下角可折叠战术日志 -->
+    <section id="log-panel" class="log-panel collapsed">
+      <div class="log-header" id="btn-toggle-log">
+        <span class="log-title"><i class="dot-yellow"></i> COMBAT LOG</span>
+        <span id="log-latest" class="log-latest">终端就绪</span>
+        <span class="log-chevron">▴</span>
+      </div>
+      <div id="log-body" class="log-body"></div>
+    </section>
+
+    <!-- 右键浮出单位详细数值面板 (PRTS 档案卡) -->
+    <div id="unit-inspector" class="unit-inspector hidden" role="dialog" aria-label="单位数值面板">
+      <div class="inspector-header" id="inspector-drag-handle">
+        <div class="inspector-id">
+          <img id="insp-avatar" class="insp-avatar" alt="" />
+          <div>
+            <div class="insp-name-row">
+              <span id="insp-name" class="insp-name"></span>
+              <span id="insp-faction" class="faction-tag"></span>
+            </div>
+            <div id="insp-subtitle" class="insp-subtitle"></div>
+          </div>
+        </div>
+        <button id="btn-close-inspector" class="icon-close" title="关闭 (ESC)">✕</button>
+      </div>
+
+      <div class="inspector-body">
+        <div class="stat-bars-box">
+          <div class="bar-edit-row">
+            <span class="bar-lbl hp">血量 HP</span>
+            <div class="stepper">
+              <button data-step="hp:-5">-5</button>
+              <button data-step="hp:-1">-1</button>
+              <input type="number" id="insp-hp" class="num-input sm" />
+              <span class="slash">/</span>
+              <input type="number" id="insp-maxHp" class="num-input sm muted" />
+              <button data-step="hp:1">+1</button>
+              <button data-step="hp:5">+5</button>
+            </div>
+          </div>
+          <div class="bar-edit-row">
+            <span class="bar-lbl shield">护盾 SHD</span>
+            <div class="stepper">
+              <button data-step="shield:-2">-2</button>
+              <button data-step="shield:-1">-1</button>
+              <input type="number" id="insp-shield" class="num-input sm" />
+              <button data-step="shield:1">+1</button>
+              <button data-step="shield:4">+4</button>
+            </div>
+          </div>
+          <div class="bar-edit-row">
+            <span class="bar-lbl sp">技力 SP</span>
+            <div class="stepper">
+              <button data-step="sp:-2">-2</button>
+              <button data-step="sp:-1">-1</button>
+              <input type="number" id="insp-sp" class="num-input sm" />
+              <span class="slash">/</span>
+              <input type="number" id="insp-maxSp" class="num-input sm muted" />
+              <button data-step="sp:1">+1</button>
+              <button data-step="sp:2">+2</button>
+            </div>
+          </div>
+          <div class="bar-edit-row">
+            <span class="bar-lbl ap">行动 AP</span>
+            <div class="stepper">
+              <button data-step="ap:-1">-1</button>
+              <input type="number" id="insp-ap" class="num-input sm" />
+              <span class="slash">/</span>
+              <input type="number" id="insp-maxAp" class="num-input sm muted" />
+              <button data-step="ap:1">+1</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-cell"><label>物理攻上限</label><input type="number" id="insp-atk" class="num-input" /></div>
+          <div class="stat-cell"><label>术式攻上限</label><input type="number" id="insp-artsAtk" class="num-input" /></div>
+          <div class="stat-cell"><label>基础护甲</label><input type="number" id="insp-armor" class="num-input" /></div>
+          <div class="stat-cell"><label>法术抗性</label><input type="number" id="insp-res" class="num-input" /></div>
+          <div class="stat-cell"><label>先攻/机动</label><input type="number" id="insp-mobility" class="num-input" /></div>
+          <div class="stat-cell"><label>闪避</label><input type="number" id="insp-dodge" class="num-input" /></div>
+          <div class="stat-cell"><label>招架反击</label><input type="number" id="insp-parry" class="num-input" /></div>
+          <div class="stat-cell"><label>幸运值</label><input type="number" id="insp-luck" class="num-input" /></div>
+          <div class="stat-cell"><label>源能点</label><input type="number" id="insp-originiumPts" class="num-input" /></div>
+          <div class="stat-cell"><label>战意点</label><input type="number" id="insp-spiritPts" class="num-input" /></div>
+          <div class="stat-cell span-2">
+            <label>体内源石含量 <span id="insp-infection-stage" class="stage-pill"></span></label>
+            <input type="number" id="insp-infection" min="0" max="100" class="num-input" />
+          </div>
+        </div>
+
+        <div id="insp-range-box" class="enemy-range-box">
+          <div class="enemy-range-head">
+            <span id="insp-range-title">攻击范围（指向时显示）</span>
+            <strong id="insp-range-lbl">6 格 (30m)</strong>
+          </div>
+          <div class="enemy-range-ctrl">
+            <input type="range" id="insp-range" min="1" max="12" step="0.5" />
+            <select id="insp-range-type" class="mini-select" title="近战超距无法攻击；远程超距吃惩罚骰">
+              <option value="melee">近战</option>
+              <option value="ranged">远程/术式</option>
+            </select>
+            <label id="insp-show-range-wrap" class="hud-toggle hidden">
+              <input type="checkbox" id="insp-show-range" />
+              <span>红圈</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="status-section">
+          <div class="section-mini-title">战斗状态</div>
+          <div id="insp-statuses" class="status-chips"></div>
+        </div>
+
+        <div class="notes-section">
+          <div class="section-mini-title">源石技艺 / 战技 / 备注</div>
+          <textarea id="insp-notes" rows="2" placeholder="可记录源石技艺词条、战技、种族特性..."></textarea>
+        </div>
+      </div>
+
+      <div class="inspector-footer">
+        <button id="btn-insp-attack" class="btn btn-yellow btn-sm">攻击指向</button>
+        <button id="btn-insp-ai" class="btn btn-crimson-ghost btn-sm hidden">AI 判定</button>
+        <button id="btn-insp-edit" class="btn btn-ghost btn-sm">编辑档案</button>
+        <button id="btn-insp-delete" class="btn btn-danger-ghost btn-sm">移除</button>
+      </div>
+    </div>
+
+    <!-- V2.0 1d100 快速检定浮窗 -->
+    <div id="dice-drawer" class="dice-drawer hidden">
+      <div class="drawer-head">
+        <span>PRTS // 1d100 判定终端</span>
+        <button class="icon-close" id="btn-close-dice">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div class="dice-controls">
+          <div class="input-group">
+            <label>目标技能 / 属性值</label>
+            <input type="number" id="dice-target" value="65" min="1" max="100" />
+          </div>
+          <div class="input-group">
+            <label>骰池修正</label>
+            <select id="dice-mod">
+              <option value="normal">常规 (1d100)</option>
+              <option value="bonus">有利 (奖励骰)</option>
+              <option value="penalty">不利 (惩罚骰)</option>
+            </select>
+          </div>
+        </div>
+        <div class="dice-actions">
+          <button id="btn-roll-d100" class="btn btn-yellow">投掷 1d100</button>
+          <button id="btn-roll-atk" class="btn btn-ghost" title="按上限投掷 1dN">投伤害基数</button>
+          <input type="number" id="dice-atk-max" class="num-input sm" value="6" min="1" max="20" title="攻击力/术式上限" />
+        </div>
+        <div id="dice-result" class="dice-result">
+          <div class="dice-num">--</div>
+          <div class="dice-grade">等待投掷</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       全局弹窗区：新建地图 / 另存为 / 未保存提示 / 新建单位 / 攻击结算 / AI判定 / 帮助
+       ====================================================================== -->
+
+  <!-- 新建地图弹窗 -->
+  <div id="modal-new-map" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>新建战术地图</h3>
+        <button class="icon-close" data-close="modal-new-map">✕</button>
+      </div>
+      <form id="form-new-map" class="modal-body">
+        <div class="input-group">
+          <label>地图名称 *</label>
+          <input type="text" id="nm-name" required placeholder="例如：切城外环伏击战" />
+        </div>
+        <div class="input-group">
+          <label>所属文件夹</label>
+          <select id="nm-folder"></select>
+        </div>
+        <div class="input-group">
+          <label>地图底图（可选，不选则使用罗德岛默认战术蓝图）</label>
+          <div class="nm-bg-picker">
+            <div id="nm-bg-preview" class="nm-bg-preview">默认战术蓝图</div>
+            <div class="nm-bg-btns">
+              <label class="btn btn-ghost btn-sm file-btn">
+                <span>选择底图图片</span>
+                <input type="file" id="nm-bg-file" accept="image/*" hidden />
+              </label>
+              <button type="button" id="btn-nm-clear-bg" class="btn btn-ghost btn-sm hidden">恢复蓝图</button>
+            </div>
+          </div>
+        </div>
+        <label class="hud-toggle">
+          <input type="checkbox" id="nm-with-demo" />
+          <span>同时放入演示干员与敌人（快速体验）</span>
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modal-new-map">取消</button>
+          <button type="submit" class="btn btn-yellow">创建并打开战场</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 另存为弹窗 -->
+  <div id="modal-save-as" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>战局另存为</h3>
+        <button class="icon-close" data-close="modal-save-as">✕</button>
+      </div>
+      <form id="form-save-as" class="modal-body">
+        <div class="input-group">
+          <label>新地图名称 *</label>
+          <input type="text" id="sa-name" required placeholder="输入新地图名称" />
+        </div>
+        <div class="input-group">
+          <label>保存到文件夹</label>
+          <select id="sa-folder"></select>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modal-save-as">取消</button>
+          <button type="submit" class="btn btn-yellow">确认另存为</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 未保存自动提示弹窗 -->
+  <div id="modal-unsaved" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>⚠ 检测到未保存的更改</h3>
+        <button class="icon-close" data-close="modal-unsaved">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="unsaved-msg" class="unsaved-msg">当前地图存在尚未保存的战斗进度或地形更改，离开后将会丢失。是否在离开前保存？</p>
+        <div class="modal-foot">
+          <button type="button" id="btn-unsaved-cancel" class="btn btn-ghost">取消</button>
+          <button type="button" id="btn-unsaved-discard" class="btn btn-danger-ghost">不保存离开</button>
+          <button type="button" id="btn-unsaved-save" class="btn btn-yellow">保存并离开</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建 / 编辑单位弹窗（支持从干员/敌人库现选 或 现场自创） -->
+  <div id="modal-unit" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3 id="modal-unit-title">部署战术单位</h3>
+        <button class="icon-close" data-close="modal-unit">✕</button>
+      </div>
+
+      <!-- 顶部模式切换：从档案库现选 vs 现场自创（仅地图内新增部署时显示） -->
+      <div id="deploy-mode-tabs" class="deploy-mode-tabs">
+        <button type="button" class="dm-tab active" data-dm="picker">从干员/敌人库现选部署</button>
+        <button type="button" class="dm-tab" data-dm="custom">现场自创单位</button>
+      </div>
+
+      <!-- 模式 A：从干员/敌人库现选部署 -->
+      <div id="deploy-picker-pane" class="modal-body deploy-picker-pane">
+        <div class="picker-toolbar">
+          <div class="filter-pills" id="picker-filter-bar">
+            <button type="button" class="f-pill active" data-pf="all">全部</button>
+            <button type="button" class="f-pill" data-pf="player">罗德岛干员</button>
+            <button type="button" class="f-pill enemy" data-pf="enemy">敌方目标</button>
+          </div>
+          <input type="text" id="picker-search" class="mini-search" placeholder="搜索代号/定位..." />
+          <label class="btn btn-ghost btn-sm file-btn" title="支持直接导入《星版源石纪元全自动卡 .xlsm》或 .xlsx/.csv（可多选）">
+            <span>导入人物卡 (.xlsm/.xlsx)</span>
+            <input type="file" id="input-picker-excel" accept=".xlsm,.xlsx,.csv" multiple hidden />
+          </label>
+          <button type="button" id="btn-picker-open-roster" class="btn btn-accent-ghost btn-sm">完整档案库</button>
+        </div>
+        <div id="deploy-picker-grid" class="deploy-picker-grid"></div>
+        <div class="modal-foot">
+          <span style="margin-right:auto;font-size:11px;color:var(--text-muted);">提示：可连续点击「+ 部署上场」快速投放多名同款敌人</span>
+          <button type="button" class="btn btn-ghost" data-close="modal-unit">完成关闭</button>
+        </div>
+      </div>
+
+      <!-- 模式 B：现场自创 / 编辑单位档案表单 -->
+      <form id="form-unit" class="modal-body hidden">
+        <input type="hidden" id="u-id" />
+        <input type="hidden" id="u-target-mode" value="battle" />
+        <div class="form-row-top">
+          <div class="segmented" id="u-faction-seg">
+            <button type="button" class="seg-btn active" data-faction="player">罗德岛干员（友方）</button>
+            <button type="button" class="seg-btn enemy" data-faction="enemy">敌方目标（暗红向心圆）</button>
+          </div>
+          <div id="enemy-template-bar" class="template-bar hidden">
+            <span>V2.0 速查模板:</span>
+            <button type="button" class="tpl-chip" data-tpl="grunt">普通敌兵</button>
+            <button type="button" class="tpl-chip" data-tpl="elite">精英战士</button>
+            <button type="button" class="tpl-chip" data-tpl="heavy">重装铁砧</button>
+            <button type="button" class="tpl-chip" data-tpl="boss">敌方术师/头目</button>
+          </div>
+        </div>
+
+        <div class="avatar-upload-row">
+          <div class="avatar-preview-box"><img id="u-avatar-preview" alt="头像预览" /></div>
+          <div class="avatar-controls">
+            <div class="input-group">
+              <label>代号 / 名称 *</label>
+              <input type="text" id="u-name" required placeholder="例如：阿米娅 / 整合运动术师" />
+            </div>
+            <div class="input-group-row">
+              <div class="input-group">
+                <label>种族 / 定位</label>
+                <input type="text" id="u-tag" placeholder="例如：卡特斯·术师 / 精英佣兵" />
+              </div>
+              <div class="input-group">
+                <label>导入头像图片</label>
+                <div class="avatar-btn-row">
+                  <label class="btn btn-ghost btn-sm file-btn">
+                    <span>选择本地头像</span>
+                    <input type="file" id="u-avatar-file" accept="image/*" hidden />
+                  </label>
+                  <button type="button" id="btn-cycle-avatar" class="btn btn-ghost btn-sm">随机默认</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- V2.0 基础四项 & 心智四项（直接展开，支持实时点数合计与一键换算战斗面板） -->
+        <div id="v2-calc-box" class="v2-attr-panel">
+          <div class="v2-attr-head">
+            <span class="v2-attr-title">V2.0 基础四项 & 心智四项</span>
+            <span id="v2-attr-summary" class="v2-attr-summary">基础 245/260 · 心智 235/270 · 专精池 180</span>
+            <button type="button" id="btn-apply-calc" class="btn btn-accent-ghost btn-sm">一键换算面板</button>
+          </div>
+          <div class="v2-attr-groups">
+            <div class="v2-attr-group">
+              <div class="v2-sub-lbl">基础四项（常规总计 260）</div>
+              <div class="attr-grid-4">
+                <div><label>生理耐受</label><input type="number" id="c-endurance" value="60" min="0" max="93" /></div>
+                <div><label>物理强度</label><input type="number" id="c-strength" value="60" min="0" max="93" /></div>
+                <div><label>战场机动</label><input type="number" id="c-mobility" value="65" min="0" max="93" /></div>
+                <div><label>精神意志</label><input type="number" id="c-will" value="60" min="0" max="93" /></div>
+              </div>
+            </div>
+            <div class="v2-attr-group">
+              <div class="v2-sub-lbl">心智四项（常规总计 270）</div>
+              <div class="attr-grid-4">
+                <div><label>教育</label><input type="number" id="c-edu" value="60" min="0" max="93" /></div>
+                <div><label>智商</label><input type="number" id="c-iq" value="60" min="0" max="93" /></div>
+                <div><label>个人魅力</label><input type="number" id="c-charm" value="60" min="0" max="93" /></div>
+                <div><label>源石适应性</label><input type="number" id="c-arts" value="55" min="0" max="93" /></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-4">
+          <div class="input-group"><label>最大血量 HP</label><input type="number" id="u-maxHp" value="30" min="1" /></div>
+          <div class="input-group"><label>最大技力 SP（0隐藏蓝条）</label><input type="number" id="u-maxSp" value="11" min="0" /></div>
+          <div class="input-group"><label>每回合行动 AP</label><input type="number" id="u-maxAp" value="3" min="1" max="8" /></div>
+          <div class="input-group"><label>先攻（战场机动）</label><input type="number" id="u-mobility" value="65" min="1" max="100" /></div>
+
+          <div class="input-group"><label>物理攻击上限</label><input type="number" id="u-atk" value="6" min="0" /></div>
+          <div class="input-group"><label>术式攻击上限</label><input type="number" id="u-artsAtk" value="5" min="0" /></div>
+          <div class="input-group"><label>基础护甲</label><input type="number" id="u-armor" value="2" min="0" /></div>
+          <div class="input-group"><label>法术抗性</label><input type="number" id="u-res" value="4" min="0" /></div>
+
+          <div class="input-group"><label>闪避值</label><input type="number" id="u-dodge" value="32" min="0" max="100" /></div>
+          <div class="input-group"><label>招架反击</label><input type="number" id="u-parry" value="15" min="0" max="100" /></div>
+          <div class="input-group"><label>幸运值</label><input type="number" id="u-luck" value="60" min="0" max="100" /></div>
+          <div class="input-group"><label>源石含量 (1-100)</label><input type="number" id="u-infection" value="12" min="0" max="100" /></div>
+        </div>
+
+        <div id="u-range-group" class="input-group unit-range-form">
+          <div class="range-form-head">
+            <label id="u-range-label">干员攻击范围（指向时自动显示青色射程圈，1格=5m）</label>
+            <select id="u-range-type" class="mini-select">
+              <option value="melee">近战（超距不可打）</option>
+              <option value="ranged">远程/术式（超距吃惩罚骰）</option>
+            </select>
+          </div>
+          <div class="range-presets" id="u-range-presets">
+            <button type="button" class="preset-chip" data-r="1.5" data-rt="melee">近战 1.5格</button>
+            <button type="button" class="preset-chip" data-r="2" data-rt="melee">长柄 2格</button>
+            <button type="button" class="preset-chip" data-r="4" data-rt="ranged">短距/手枪 4格</button>
+            <button type="button" class="preset-chip" data-r="6" data-rt="ranged">术师/步铳 6格</button>
+            <button type="button" class="preset-chip" data-r="10" data-rt="ranged">狙击 10格</button>
+          </div>
+          <div class="range-inline">
+            <input type="range" id="u-range" min="1" max="12" step="0.5" value="6" />
+            <strong id="u-range-val">6 格 (30m)</strong>
+          </div>
+        </div>
+
+        <!-- 源石技艺三词条 & 战技栏位 -->
+        <details class="v2-calc-box" open>
+          <summary>源石技艺（前提 / 效果 / 强化）与 5 个战技栏位</summary>
+          <div class="arts-form-grid">
+            <div class="input-group"><label>源石技艺名称</label><input type="text" id="u-arts-name" placeholder="选填，如：精神爆发" /></div>
+            <div class="input-group"><label>前提词条</label><input type="text" id="u-arts-premise" placeholder="发动条件或媒介姿态" /></div>
+            <div class="input-group"><label>效果词条</label><input type="text" id="u-arts-effect" placeholder="法术核心效果" /></div>
+            <div class="input-group"><label>强化词条（超载）</label><input type="text" id="u-arts-overload" placeholder="超载增强效果" /></div>
+          </div>
+          <div class="input-group" style="margin-top:8px;">
+            <label>专精战技栏位（共 5 个栏位，按 V2.0 规则专精 ≥ 80 可自创填入）</label>
+            <div class="skill-slots-form">
+              <div class="skill-slot-input"><span>01</span><input type="text" id="u-skill-1" placeholder="战技栏位 01（如：横扫千军(2AP)：对贴身至多2名敌人造成2段伤害）" /></div>
+              <div class="skill-slot-input"><span>02</span><input type="text" id="u-skill-2" placeholder="战技栏位 02（选填）" /></div>
+              <div class="skill-slot-input"><span>03</span><input type="text" id="u-skill-3" placeholder="战技栏位 03（选填）" /></div>
+              <div class="skill-slot-input"><span>04</span><input type="text" id="u-skill-4" placeholder="战技栏位 04（选填）" /></div>
+              <div class="skill-slot-input"><span>05</span><input type="text" id="u-skill-5" placeholder="战技栏位 05（选填）" /></div>
+            </div>
+          </div>
+        </details>
+
+        <div class="input-group">
+          <label>档案备注 / 种族特性</label>
+          <textarea id="u-notes" rows="2" placeholder="选填：种族特性或主持人备注"></textarea>
+        </div>
+
+        <label id="u-save-roster-wrap" class="hud-toggle">
+          <input type="checkbox" id="u-save-to-roster" checked />
+          <span>同时保存到「干员与敌人库」（下次直接现选部署）</span>
+        </label>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modal-unit">取消</button>
+          <button type="submit" id="btn-unit-submit" class="btn btn-yellow">确认部署至战场</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== ★ 干员与敌人档案库弹窗（含动态六边形雷达图 + Excel 批量导入） ★ ========== -->
+  <div id="modal-roster" class="modal-backdrop hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-head">
+        <h3>RHODES ISLAND // 干员与敌人档案库</h3>
+        <div class="roster-head-actions">
+          <button type="button" id="btn-roster-dl-tpl" class="btn btn-ghost btn-sm" title="下载通用多行批量导入模板 (.xlsx)">下载批量模板</button>
+          <label class="btn btn-accent-ghost btn-sm file-btn" title="支持直接导入《星版源石纪元全自动卡 .xlsm》或批量 .xlsx/.csv（支持一次多选多张人物卡！）">
+            <span>导入人物卡 / Excel (.xlsm/.xlsx)</span>
+            <input type="file" id="input-roster-excel" accept=".xlsm,.xlsx,.csv" multiple hidden />
+          </label>
+          <button type="button" id="btn-roster-new" class="btn btn-yellow btn-sm">+ 新建档案</button>
+          <button type="button" id="btn-close-roster" class="icon-close">✕</button>
+        </div>
+      </div>
+
+      <div class="roster-split">
+        <!-- 左侧可搜索筛选列表 -->
+        <aside class="roster-sidebar">
+          <div class="filter-pills" id="roster-filter-bar">
+            <button type="button" class="f-pill active" data-rf="all">全部</button>
+            <button type="button" class="f-pill" data-rf="player">干员</button>
+            <button type="button" class="f-pill enemy" data-rf="enemy">敌人</button>
+          </div>
+          <input type="text" id="roster-search" class="roster-search-input" placeholder="搜索代号 / 定位 / 源石技艺..." />
+          <div id="roster-list" class="roster-list"></div>
+        </aside>
+
+        <!-- 右侧动态六边形雷达图 + 完整面板 + 源石技艺 + 战技详情 -->
+        <section class="roster-detail">
+          <div id="roster-detail-empty" class="roster-detail-empty hidden">请从左侧选择一名干员或敌人查看详细档案</div>
+          <div id="roster-detail-content" class="roster-detail-content">
+            <div class="rd-hero">
+              <div class="rd-hero-id">
+                <img id="rd-avatar" class="rd-avatar" alt="" />
+                <div>
+                  <div class="rd-name-row">
+                    <h2 id="rd-name">阿米娅</h2>
+                    <span id="rd-faction" class="faction-tag"></span>
+                  </div>
+                  <div class="rd-meta-row">
+                    <span id="rd-tag" class="rd-tag-txt"></span>
+                    <span id="rd-infection" class="stage-pill"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="rd-hero-ops">
+                <button type="button" id="btn-rd-deploy" class="btn btn-yellow btn-sm hidden">+ 部署到当前战场</button>
+                <button type="button" id="btn-rd-edit" class="btn btn-ghost btn-sm">编辑档案</button>
+                <button type="button" id="btn-rd-delete" class="btn btn-danger-ghost btn-sm">删除</button>
+              </div>
+            </div>
+
+            <div class="rd-telemetry-row">
+              <!-- 动态六边形雷达图 -->
+              <div class="rd-hex-panel">
+                <div class="rd-panel-title">COMBAT EVALUATION // 六维能力评估</div>
+                <canvas id="roster-hex-canvas" class="roster-hex-canvas"></canvas>
+              </div>
+              <!-- 战斗面板属性网格 -->
+              <div class="rd-stats-panel">
+                <div class="rd-panel-title">TACTICAL PARAMETERS // 战斗数值面板</div>
+                <div id="rd-stat-grid" class="rd-stat-grid"></div>
+              </div>
+            </div>
+
+            <!-- 基础四项 & 心智四项完整展示 -->
+            <div class="rd-attrs-strip">
+              <div class="rd-attr-block">
+                <div class="rd-panel-title">PHYSICAL ATTRIBUTES // 基础四项</div>
+                <div id="rd-base-attrs" class="rd-mini-attr-grid"></div>
+              </div>
+              <div class="rd-attr-block">
+                <div class="rd-panel-title">MENTAL ATTRIBUTES // 心智四项</div>
+                <div id="rd-mind-attrs" class="rd-mini-attr-grid"></div>
+              </div>
+            </div>
+
+            <div class="rd-ability-row">
+              <div class="rd-ability-card">
+                <div class="rd-panel-title">ORIGINIUM ARTS // 源石技艺词条</div>
+                <div id="rd-arts-box" class="rd-arts-box"></div>
+              </div>
+              <div class="rd-ability-card">
+                <div class="rd-panel-title">COMBAT SKILLS // 专精战技栏位 (5)</div>
+                <div id="rd-skills-box" class="rd-skills-box"></div>
+              </div>
+            </div>
+
+            <div id="rd-notable-wrap" class="rd-notes-card hidden">
+              <div class="rd-panel-title">PROFICIENCIES // 专精与熟练技能（自人物卡导入）</div>
+              <div id="rd-notable-skills" class="rd-notable-skills"></div>
+            </div>
+
+            <div class="rd-notes-card">
+              <div class="rd-panel-title">ARCHIVE NOTES // 特性与备注</div>
+              <div id="rd-notes" class="rd-notes-txt"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 攻击伤害手动输入弹窗（整合应对判定结果） -->
+  <div id="modal-damage" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>PRTS 攻击结算</h3>
+        <button class="icon-close" data-close="modal-damage">✕</button>
+      </div>
+      <form id="form-damage" class="modal-body">
+        <div class="attack-matchup">
+          <div class="match-unit">
+            <img id="dmg-src-avatar" alt="" />
+            <span id="dmg-src-name"></span>
+          </div>
+          <div class="match-arrow">
+            <span id="dmg-dist-badge" class="dist-badge"></span>
+            <div class="dashed-arrow"></div>
+          </div>
+          <div class="match-unit">
+            <img id="dmg-dst-avatar" alt="" />
+            <span id="dmg-dst-name"></span>
+          </div>
+        </div>
+
+        <!-- 我方干员招式/源石技艺/战技判定结果框 -->
+        <div id="dmg-attack-box" class="dmg-attack-box hidden"></div>
+
+        <!-- 防卫应对结果提示框（招架反击/闪避/敌方AI随机自主判定结果） -->
+        <div id="dmg-defense-box" class="dmg-defense-box hidden"></div>
+
+        <div id="dmg-tactical-hints" class="tactical-hints"></div>
+
+        <div class="dmg-type-tabs" id="dmg-type-tabs">
+          <button type="button" class="dmg-tab active" data-mode="raw">直接扣血</button>
+          <button type="button" class="dmg-tab" data-mode="phys">物理（减甲）</button>
+          <button type="button" class="dmg-tab" data-mode="arts">术式（减抗）</button>
+          <button type="button" class="dmg-tab heal" data-mode="heal">治疗回血</button>
+        </div>
+
+        <div class="dmg-input-wrap">
+          <label id="dmg-input-label">输入本次造成伤害（手动数值）</label>
+          <input type="number" id="dmg-amount" min="0" max="999" value="6" required autofocus />
+          <div id="dmg-preview-calc" class="dmg-preview-calc"></div>
+        </div>
+
+        <label class="hud-toggle ignore-half-wrap hidden" id="dmg-pierce-wrap">
+          <input type="checkbox" id="dmg-pierce" />
+          <span>极难 / 大成功（无视目标一半护甲/法抗）</span>
+        </label>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modal-damage">取消</button>
+          <button type="submit" class="btn btn-yellow" id="btn-confirm-dmg">确认结算</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 敌人 AI 自动判定结果弹窗 -->
+  <div id="modal-ai-result" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>PRTS // 敌方 AI 自主判定</h3>
+        <button class="icon-close" data-close="modal-ai-result">✕</button>
+      </div>
+      <div id="ai-result-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 快捷键 / 操作说明弹窗 -->
+  <div id="modal-help" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>PRTS 战术终端 · 操作速览</h3>
+        <button class="icon-close" data-close="modal-help">✕</button>
+      </div>
+      <div class="modal-body help-list">
+        <div class="help-item"><kbd>Ctrl + S</kbd><span>立即保存当前地图进度（未保存返回地图库或关网页会自动提醒）</span></div>
+        <div class="help-item"><kbd>A 指向目标</kbd><span>虚线指向任意单位瞬间，头像旁立刻弹出大字【招架反击 / 闪避】选择</span></div>
+        <div class="help-item"><kbd>敌方 AI 判定</kbd><span>根据敌人状态、距离、技力自动决定检定项目并掷 1d100</span></div>
+        <div class="help-item"><kbd>左键拖拽棋子</kbd><span>随时移动干员/敌人，实时显示移动格数与米数</span></div>
+        <div class="help-item"><kbd>右键棋子 / 地形</kbd><span>右键棋子看数值档案；右键地形快速删除或修改；画笔模式下右键直接擦除</span></div>
+        <div class="help-item"><kbd>1 - 6 / E</kbd><span>切换地图要素画笔（障碍/高台1/高台2/天灾/掩体/水域/擦除）</span></div>
+        <div class="help-item"><kbd>滚轮 / Space+拖</kbd><span>缩放或自由平移战术地图</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局提示 Toast -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="js/rules.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/excel.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/roster.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
