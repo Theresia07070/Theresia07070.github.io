@@ -634,8 +634,8 @@ html, body {
 .defense-popover {
   position: fixed;
   z-index: 82;
-  width: 248px;
-  max-height: calc(100vh - 126px);
+  width: 292px;
+  max-height: calc(100vh - 110px);
   overflow-y: auto;
   background: rgba(13, 16, 22, 0.96);
   backdrop-filter: blur(16px);
@@ -1641,7 +1641,7 @@ html, body {
    ========================================================================== */
 
 .defense-popover.operator-mode {
-  width: 312px;
+  width: 326px;
   border-color: var(--ri-cyan);
   box-shadow: 0 20px 52px rgba(0, 0, 0, 0.82), 0 0 24px rgba(34, 187, 255, 0.18);
 }
@@ -1829,6 +1829,180 @@ html, body {
 }
 .dmg-attack-box strong { color: var(--ri-cyan); }
 
+/* 指向浮窗内的资源胶囊、检定基准选择、手动奖惩骰步进器与受击源石技艺 */
+.pop-res-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.pop-res-pill {
+  padding: 1px 6px;
+  border: 1px solid var(--line-mid);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-sub);
+}
+.pop-res-pill.spirit { border-color: rgba(250, 204, 21, 0.45); color: #fde047; background: rgba(250, 204, 21, 0.09); }
+.pop-res-pill.orig { border-color: rgba(34, 187, 255, 0.45); color: #7dd3fc; background: rgba(34, 187, 255, 0.09); }
+.pop-res-pill.luck { border-color: rgba(74, 222, 128, 0.45); color: #86efac; background: rgba(74, 222, 128, 0.09); }
+
+.pop-check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line-faint);
+  padding: 5px 7px;
+}
+.pop-check-row label {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pop-check-select {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  padding: 3px 5px;
+}
+.pop-check-custom {
+  width: 54px !important;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 12px;
+}
+
+.pop-mod-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line-faint);
+  padding: 4px 7px;
+}
+.pop-mod-title {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.pop-mod-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pop-mod-ctrl .btn-step {
+  width: auto;
+  min-width: 34px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pop-mod-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 96px;
+  text-align: center;
+}
+.pop-mod-label.pos { color: #4ade80; }
+.pop-mod-label.neg { color: #f87171; }
+
+.def-reactive-arts {
+  margin-top: 2px;
+  padding: 7px 8px;
+  background: rgba(34, 187, 255, 0.06);
+  border: 1px solid rgba(34, 187, 255, 0.36);
+  border-left: 3px solid var(--ri-cyan);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.def-ra-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.def-ra-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #061018;
+  background: var(--ri-cyan);
+  padding: 1px 5px;
+  letter-spacing: 0.04em;
+}
+.def-ra-head strong {
+  font-size: 12.5px;
+  color: #7dd3fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.def-ra-desc {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-sub);
+  max-height: 48px;
+  overflow-y: auto;
+}
+.def-ra-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.def-ra-link {
+  font-size: 11px;
+  color: var(--text-sub);
+  margin: 0;
+}
+
+/* 结算弹窗内：战意点/源能点/幸运值 1-click 改判与反击操作 */
+.dmg-override-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+}
+.dmg-override-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  background: rgba(250, 204, 21, 0.14);
+  color: #fef08a;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+.dmg-override-btn:hover { background: var(--ak-yellow); color: #090b0f; }
+.dmg-override-btn.orig {
+  border-color: rgba(34, 187, 255, 0.6);
+  background: rgba(34, 187, 255, 0.15);
+  color: #7dd3fc;
+}
+.dmg-override-btn.orig:hover { background: var(--ri-cyan); color: #061018; }
+.dmg-override-btn.luck {
+  border-color: rgba(74, 222, 128, 0.6);
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+.dmg-override-btn.luck:hover { background: #22c55e; color: #052010; }
+.dmg-override-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.dmg-counter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
 
 /* 官网集成返回按钮 */
 a.nav-back-site {
@@ -2112,8 +2286,25 @@ a.nav-back-site:hover {
   .input-group select,
   .input-group textarea,
   .roster-search-input,
-  .mini-search {
+  .mini-search,
+  .pop-check-select,
+  .pop-check-custom {
     font-size: 16px;
+  }
+
+  .pop-mod-bar {
+    flex-wrap: wrap;
+  }
+
+  .pop-mod-ctrl .btn-step {
+    min-width: 40px;
+    height: 30px;
+    padding: 0 8px;
+  }
+
+  .dmg-override-btn {
+    padding: 7px 10px;
+    font-size: 12px;
   }
 
   .hud-item input[type="range"] {
@@ -2141,7 +2332,7 @@ a.nav-back-site:hover {
     top: auto !important;
     bottom: calc(58px + env(safe-area-inset-bottom));
     width: auto;
-    max-height: 62dvh;
+    max-height: 68dvh;
   }
 
   .dice-drawer {
