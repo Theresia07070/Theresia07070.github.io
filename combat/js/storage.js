@@ -68,14 +68,24 @@
   async function idbGet(key) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (ok, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { db.close(); } catch (_) {}
+        if (ok) resolve(val);
+        else reject(val);
+      };
+      const timer = setTimeout(() => done(false, new Error('IndexedDB read timeout')), 2400);
       try {
         const tx = db.transaction(STORE_NAME, 'readonly');
+        tx.onabort = () => done(false, tx.error || new Error('IndexedDB read aborted'));
         const req = tx.objectStore(STORE_NAME).get(key);
-        req.onsuccess = () => { try { db.close(); } catch (_) {} resolve(req.result || null); };
-        req.onerror = () => { try { db.close(); } catch (_) {} reject(req.error); };
+        req.onsuccess = () => done(true, req.result || null);
+        req.onerror = () => done(false, req.error || new Error('IndexedDB read error'));
       } catch (err) {
-        try { db.close(); } catch (_) {}
-        reject(err);
+        done(false, err);
       }
     });
   }
@@ -83,31 +93,47 @@
   async function idbPut(key, val) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (ok, err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { db.close(); } catch (_) {}
+        if (ok) resolve(true);
+        else reject(err);
+      };
+      const timer = setTimeout(() => done(false, new Error('IndexedDB write timeout')), 2400);
       try {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         tx.objectStore(STORE_NAME).put(val, key);
-        tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(true); };
-        tx.onerror = () => { try { db.close(); } catch (_) {} reject(tx.error); };
+        tx.oncomplete = () => done(true);
+        tx.onerror = () => done(false, tx.error || new Error('IndexedDB write error'));
+        tx.onabort = () => done(false, tx.error || new Error('IndexedDB write aborted'));
       } catch (err) {
-        try { db.close(); } catch (_) {}
-        reject(err);
+        done(false, err);
       }
     });
   }
 
-  async function saveWorkspace(workspace) {
-    try {
-      await idbPut(WORKSPACE_KEY, workspace);
-      return true;
-    } catch (err) {
+  let _saveQueue = Promise.resolve();
+  function saveWorkspace(workspace) {
+    const snapshot = deepClone(workspace);
+    const task = _saveQueue.then(async () => {
       try {
-        localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
+        await idbPut(WORKSPACE_KEY, snapshot);
         return true;
-      } catch (_) {
-        console.warn('PRTSStorage saveWorkspace failed:', err);
-        return false;
+      } catch (err) {
+        try {
+          localStorage.setItem(WORKSPACE_KEY, JSON.stringify(snapshot));
+          return true;
+        } catch (_) {
+          console.warn('PRTSStorage saveWorkspace failed:', err);
+          return false;
+        }
       }
-    }
+    });
+    _saveQueue = task.catch(() => false);
+    return task;
   }
 
   async function loadWorkspace() {

@@ -29,9 +29,33 @@
         onCellRightClick: (cx, cy, clientX, clientY) => {
           this.ui.openCellMenu(cx, cy, clientX, clientY);
         },
-        onUnitMoved: (unit, dist) => {
-          this.log(`${unit.name} 移动了 ${dist.toFixed(1)} 格 (${(dist * 5).toFixed(1)}m)`, '');
+        onUnitMoved: (unit, dist, fromPos, toPos, shiftBypass) => {
+          const g = this.state.gridSize;
+          const info = global.PRTSRules.calcMoveApCost(unit, fromPos || unit, toPos || unit, this.state);
+          const bypass = (this.state.enforceMoveAp === false) || Boolean(shiftBypass);
+          if (bypass) {
+            this.log(`${unit.name} 自由移动 ${dist.toFixed(1)} 格 (${(dist * 5).toFixed(1)}m) [不耗 AP]`, '');
+            this.markDirty();
+            return true;
+          }
+          if (!info.canAfford) {
+            const fx = (fromPos ? fromPos.x : unit.x) * g;
+            const fy = (fromPos ? fromPos.y : unit.y) * g - g * 0.45;
+            this.canvas.addFloater(fx, fy, `AP不足(${info.currentAp}/${info.totalAp})`, '#ef4444');
+            this.ui.toast(`【${unit.name}】AP 不足（需 ${info.totalAp} AP，当前仅余 ${info.currentAp} AP）！按住 Shift 拖动或取消左下角「耗AP」可自由摆位`, 'warn');
+            this.log(`[移动受阻] ${unit.name} 尝试移动 ${dist.toFixed(1)} 格 (${info.meters}m)，需 ${info.totalAp} AP 但仅余 ${info.currentAp} AP`, 'warn');
+            return false;
+          }
+          unit.ap = Math.max(0, info.currentAp - info.totalAp);
+          const tx = (toPos ? toPos.x : unit.x) * g;
+          const ty = (toPos ? toPos.y : unit.y) * g - g * 0.45;
+          this.canvas.addFloater(tx, ty, `-${info.totalAp} AP`, '#38bdf8');
+          const noteTxt = info.notes.length ? `（${info.notes.join(' · ')}）` : '';
+          this.log(`${unit.name} 移动了 ${dist.toFixed(1)} 格 (${info.meters}m)，消耗 ${info.totalAp} AP${noteTxt}（余 ${unit.ap}/${unit.maxAp} AP）`, 'sys');
+          this.ui.renderInitiative();
+          this.ui.syncInspectorValues();
           this.markDirty();
+          return true;
         },
         onAttackTargetHover: (src, dst, anchor, pinned) => {
           this.ui.showDefensePopover(src, dst, anchor, pinned);
@@ -558,6 +582,7 @@
       $('lbl-grid-size').textContent = `${this.state.gridSize}px`;
       $('chk-snap-grid').checked = this.state.snapToGrid;
       $('chk-show-grid').checked = this.state.showGrid;
+      $('chk-move-ap').checked = this.state.enforceMoveAp !== false;
       $('btn-clear-bg').style.display = this.state.backgroundImage ? '' : 'none';
       this._updateRangeModeBtn();
     }
@@ -657,6 +682,12 @@
 
       $('chk-show-grid').addEventListener('change', (e) => {
         this.state.showGrid = e.target.checked;
+        this.markDirty();
+      });
+
+      $('chk-move-ap').addEventListener('change', (e) => {
+        this.state.enforceMoveAp = e.target.checked;
+        this.ui.toast(e.target.checked ? '已开启【移动扣减 AP】' : '已切换为【自由摆位】（移动不耗 AP）', 'info');
         this.markDirty();
       });
 

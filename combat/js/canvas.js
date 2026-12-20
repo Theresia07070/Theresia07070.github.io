@@ -34,6 +34,7 @@
 
       this.isPanning = false;
       this.spaceDown = false;
+      this.shiftDown = false;
       this.panStart = null;
 
       // 地形绘制与右键擦除状态
@@ -406,6 +407,7 @@
       });
 
       window.addEventListener('mousemove', (e) => {
+        this.shiftDown = Boolean(e.shiftKey);
         const rect = this.canvas.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
@@ -469,7 +471,8 @@
         }
       });
 
-      window.addEventListener('mouseup', () => {
+      window.addEventListener('mouseup', (e) => {
+        this.shiftDown = Boolean(e && e.shiftKey);
         if (this.isPanning) {
           this.isPanning = false;
           this.panStart = null;
@@ -500,13 +503,20 @@
 
           if (moved) {
             const dist = Math.hypot(u.x - start.x, u.y - start.y);
-            if (dist >= 0.25 && this.cb.onUnitMoved) this.cb.onUnitMoved(u, dist);
+            if (dist >= 0.25 && this.cb.onUnitMoved) {
+              const allowed = this.cb.onUnitMoved(u, dist, start, { x: u.x, y: u.y }, Boolean(e && e.shiftKey));
+              if (allowed === false) {
+                u.x = start.x;
+                u.y = start.y;
+              }
+            }
           }
         }
       });
 
       window.addEventListener('blur', () => {
         this.spaceDown = false;
+        this.shiftDown = false;
         this.isPanning = false;
         this.panStart = null;
         this.isPainting = false;
@@ -539,7 +549,7 @@
         if (this.cb.onDefensePopoverReposition) this.cb.onDefensePopoverReposition();
       }, { passive: false });
 
-      // 移动端画布触控支持：单指拖拽单位/视野/画地形、长按打开单位档案或格子菜单、双指捏合缩放平移
+      // 移动端画布触控支持：单指拖拽单位(含V2.0移动AP校验回弹)/视野/画地形、长按唤出单位档案或格子菜单、双指捏合缩放平移
       let pinchState = null;
       let longPressTimer = null;
       let longPressTriggered = false;
@@ -577,9 +587,15 @@
           this.dragStartScreen = null;
           this.dragOffsetWorld = null;
           this.dragMoved = false;
-          if (moved) {
+          if (moved && start) {
             const dist = Math.hypot(u.x - start.x, u.y - start.y);
-            if (dist >= 0.25 && this.cb.onUnitMoved) this.cb.onUnitMoved(u, dist);
+            if (dist >= 0.25 && this.cb.onUnitMoved) {
+              const allowed = this.cb.onUnitMoved(u, dist, start, { x: u.x, y: u.y }, false);
+              if (allowed === false) {
+                u.x = start.x;
+                u.y = start.y;
+              }
+            }
           }
         }
         this._updateCursor();
@@ -1524,40 +1540,78 @@
 
     _drawDragPath(ctx, g) {
       const u = this.draggingUnit;
+      const state = this.getState();
       const sx = this.dragStartPos.x * g;
       const sy = this.dragStartPos.y * g;
+      const px = state.snapToGrid ? (Math.floor(u.x) + 0.5) : u.x;
+      const py = state.snapToGrid ? (Math.floor(u.y) + 0.5) : u.y;
       const ex = u.x * g;
       const ey = u.y * g;
-      const cells = Math.hypot(u.x - this.dragStartPos.x, u.y - this.dragStartPos.y);
-      const meters = (cells * 5).toFixed(1);
-      const overMove = cells > 3.05;
+
+      const cost = global.PRTSRules.calcMoveApCost(u, this.dragStartPos, { x: px, y: py }, state);
+      const bypass = (state.enforceMoveAp === false) || this.shiftDown;
+      const cells = cost.dist;
+      const meters = cost.meters.toFixed(1);
+      const blocked = !bypass && cost.totalAp > 0 && !cost.canAfford;
 
       ctx.save();
+      // 围绕起点绘制 1 AP 与当前剩余 AP 最大平地可达圈
+      if (!bypass && cost.currentAp > 0) {
+        const oneApR = cost.cellsPerAp * g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, oneApR, 0, Math.PI * 2);
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(255, 208, 0, 0.34)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        if (cost.currentAp > 1) {
+          ctx.beginPath();
+          ctx.arc(sx, sy, oneApR * cost.currentAp, 0, Math.PI * 2);
+          ctx.setLineDash([3, 6]);
+          ctx.strokeStyle = 'rgba(34, 187, 255, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+
       ctx.beginPath();
       ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd000';
+      ctx.fillStyle = blocked ? '#ef4444' : bypass ? '#22bbff' : '#ffd000';
       ctx.fill();
 
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(ex, ey);
       ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = overMove ? '#ef4444' : '#ffd000';
+      ctx.strokeStyle = blocked ? '#ef4444' : bypass ? '#22bbff' : '#ffd000';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.setLineDash([]);
 
       const mx = (sx + ex) / 2;
       const my = (sy + ey) / 2 - 14;
-      const txt = `${cells.toFixed(1)} 格 (${meters}m)${overMove ? ' · 超1AP' : ''}`;
+      const noteTag = cost.notes.length ? ` [${cost.notes.join('·')}]` : '';
+      let txt = `${cells.toFixed(1)} 格 (${meters}m)`;
+      if (bypass) {
+        txt += ' · 自由移动(不耗AP)';
+      } else if (cost.totalAp === 0) {
+        txt += ` · 0 AP${noteTag}`;
+      } else if (blocked) {
+        txt += ` · 需 ${cost.totalAp} AP (余 ${cost.currentAp} 不足${noteTag})`;
+      } else {
+        txt += ` · 耗 ${cost.totalAp} AP${noteTag}`;
+      }
+
       ctx.font = '600 11px "Cascadia Code", "Microsoft YaHei", sans-serif';
-      const tw = ctx.measureText(txt).width + 14;
+      const tw = ctx.measureText(txt).width + 16;
       ctx.fillStyle = 'rgba(12, 14, 18, 0.94)';
       ctx.fillRect(mx - tw / 2, my - 10, tw, 20);
-      ctx.strokeStyle = overMove ? '#ef4444' : '#ffd000';
+      ctx.strokeStyle = blocked ? '#ef4444' : bypass ? '#22bbff' : '#ffd000';
       ctx.lineWidth = 1;
       ctx.strokeRect(mx - tw / 2, my - 10, tw, 20);
-      ctx.fillStyle = overMove ? '#fecaca' : '#fef08a';
+      ctx.fillStyle = blocked ? '#fecaca' : bypass ? '#bae6fd' : '#fef08a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(txt, mx, my);

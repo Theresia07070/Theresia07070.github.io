@@ -334,6 +334,76 @@
     };
   }
 
+  /**
+   * V2.0 移动 AP 消耗计算：
+   * - 常规 1 AP 移动 3 格 (1格 = 5m)；倒地状态下 1 AP 仅走 1 格
+   * - 上高台 (目标高度 > 起点高度) 或进入水域复杂地形，额外多花 +1 AP
+   */
+  function calcMoveApCost(unit, fromPos, toPos, state) {
+    const fx = Number(fromPos?.x) || 0;
+    const fy = Number(fromPos?.y) || 0;
+    const tx = Number(toPos?.x) || 0;
+    const ty = Number(toPos?.y) || 0;
+    const dist = Math.hypot(tx - fx, ty - fy);
+    const currentAp = Math.max(0, Number(unit?.ap) || 0);
+    if (dist < 0.25) {
+      return {
+        dist,
+        meters: 0,
+        cellsPerAp: 3,
+        moveStepsAp: 0,
+        extraAp: 0,
+        totalAp: 0,
+        currentAp,
+        remainAfter: currentAp,
+        canAfford: true,
+        notes: []
+      };
+    }
+
+    const statuses = unit?.statuses || [];
+    const isProne = statuses.includes('prone');
+    const cellsPerAp = isProne ? 1 : 3;
+    const moveStepsAp = Math.max(1, Math.ceil(Math.max(0.01, dist - 0.12) / cellsPerAp));
+
+    const terrains = (state && state.terrains) || {};
+    const fromKey = `${Math.floor(fx)},${Math.floor(fy)}`;
+    const toKey = `${Math.floor(tx)},${Math.floor(ty)}`;
+    const fromType = terrains[fromKey];
+    const toType = terrains[toKey];
+    const fromElev = TERRAIN_TYPES[fromType]?.elevation || 0;
+    const toElev = TERRAIN_TYPES[toType]?.elevation || 0;
+
+    let extraAp = 0;
+    const notes = [];
+    if (isProne) notes.push('倒地(1格/AP)');
+    if (toElev > fromElev) {
+      extraAp += 1;
+      notes.push('上高台+1AP');
+    }
+    if (toType === 'water') {
+      extraAp += 1;
+      notes.push('水域+1AP');
+    }
+    if (statuses.includes('dying')) {
+      notes.push('濒死失能');
+    }
+
+    const totalAp = moveStepsAp + extraAp;
+    return {
+      dist,
+      meters: Math.round(dist * 5 * 10) / 10,
+      cellsPerAp,
+      moveStepsAp,
+      extraAp,
+      totalAp,
+      currentAp,
+      remainAfter: currentAp - totalAp,
+      canAfford: currentAp >= totalAp,
+      notes
+    };
+  }
+
   function formatRollGrade(finalRoll, target, extraDetail, modCount) {
     const t = Math.max(1, Math.min(100, Number(target) || 50));
     const detail = extraDetail || String(finalRoll);
@@ -1603,6 +1673,7 @@
       gridSize: 64,
       snapToGrid: true,
       showGrid: true,
+      enforceMoveAp: true,
       enemyRangeMode: 'focus',
       backgroundImage: bgImage || null,
       terrains: {},
@@ -1621,6 +1692,7 @@
       gridSize: 64,
       snapToGrid: true,
       showGrid: true,
+      enforceMoveAp: true,
       enemyRangeMode: 'focus',
       backgroundImage: null,
       terrains: {
@@ -1980,6 +2052,7 @@
     getDistanceBand,
     getEffectiveRangeType,
     evaluateAttackRange,
+    calcMoveApCost,
     formatRollGrade,
     formatModCount,
     rollD100,
