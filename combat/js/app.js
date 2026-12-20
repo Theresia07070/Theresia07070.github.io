@@ -169,14 +169,16 @@
       // 兼容旧版演示存档：若场上单位尚无结构化源石技艺/战技，自动从同名档案库补全
       const roster = this.workspace.roster || [];
       (this.state.units || []).forEach((u) => {
+        const matched = roster.find((r) => r.name === u.name);
+        if (!matched) return;
         if ((!u.skills || u.skills.length === 0) && (!u.arts || !u.arts.name)) {
-          const matched = roster.find((r) => r.name === u.name);
-          if (matched) {
-            if (matched.arts) u.arts = global.PRTSStorage.deepClone(matched.arts);
-            if (matched.skills) u.skills = [...matched.skills];
-            if (matched.notableSkills) u.notableSkills = global.PRTSStorage.deepClone(matched.notableSkills);
-            if (!u.baseStats && matched.baseStats) u.baseStats = global.PRTSStorage.deepClone(matched.baseStats);
-          }
+          if (matched.arts) u.arts = global.PRTSStorage.deepClone(matched.arts);
+          if (matched.skills) u.skills = [...matched.skills];
+          if (matched.notableSkills) u.notableSkills = global.PRTSStorage.deepClone(matched.notableSkills);
+          if (!u.baseStats && matched.baseStats) u.baseStats = global.PRTSStorage.deepClone(matched.baseStats);
+        }
+        if ((!u.allSkills || u.allSkills.length === 0) && Array.isArray(matched.allSkills)) {
+          u.allSkills = global.PRTSStorage.deepClone(matched.allSkills);
         }
       });
       this.isDirty = false;
@@ -390,6 +392,7 @@
         arts: data.arts ? global.PRTSStorage.deepClone(data.arts) : null,
         skills: Array.isArray(data.skills) ? [...data.skills] : [],
         notableSkills: Array.isArray(data.notableSkills) ? global.PRTSStorage.deepClone(data.notableSkills) : [],
+        allSkills: Array.isArray(data.allSkills) ? global.PRTSStorage.deepClone(data.allSkills) : [],
         statuses: [],
         notes: data.notes || ''
       };

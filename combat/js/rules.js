@@ -334,19 +334,11 @@
     };
   }
 
-  function rollD100(target, mode) {
+  function formatRollGrade(finalRoll, target, extraDetail, modCount) {
     const t = Math.max(1, Math.min(100, Number(target) || 50));
-    const r1 = Math.floor(Math.random() * 100) + 1;
-    let finalRoll = r1;
-    let detail = String(r1);
-
-    if (mode === 'bonus' || mode === 'penalty') {
-      const ones = r1 % 10;
-      const extraTens = Math.floor(Math.random() * 10);
-      const alt = (extraTens === 0 && ones === 0) ? 100 : (extraTens * 10 + ones);
-      finalRoll = mode === 'bonus' ? Math.min(r1, alt) : Math.max(r1, alt);
-      detail = `${r1} / ${alt} → ${finalRoll}`;
-    }
+    const detail = extraDetail || String(finalRoll);
+    const mc = Number(modCount) || 0;
+    const mode = mc > 0 ? 'bonus' : mc < 0 ? 'penalty' : 'normal';
 
     let grade = '失败';
     let tier = 0;
@@ -382,13 +374,196 @@
       note = `差 ${finalRoll - t} 点，可消耗 ${finalRoll - t} 幸运值挽救`;
     }
 
-    return { roll: finalRoll, target: t, mode: mode || 'normal', detail, grade, tier, color, note };
+    return { roll: finalRoll, target: t, mode, modCount: mc, detail, grade, tier, color, note };
+  }
+
+  function rollD100(target, modeOrCount) {
+    const t = Math.max(1, Math.min(100, Number(target) || 50));
+    let modCount = 0;
+    if (typeof modeOrCount === 'number' && Number.isFinite(modeOrCount)) {
+      modCount = Math.max(-4, Math.min(4, Math.round(modeOrCount)));
+    } else if (modeOrCount === 'bonus') {
+      modCount = 1;
+    } else if (modeOrCount === 'penalty') {
+      modCount = -1;
+    }
+
+    const r1 = Math.floor(Math.random() * 100) + 1;
+    let finalRoll = r1;
+    let detail = String(r1);
+
+    if (modCount !== 0) {
+      const ones = r1 % 10;
+      const alts = [r1];
+      const count = Math.abs(modCount);
+      for (let i = 0; i < count; i++) {
+        const extraTens = Math.floor(Math.random() * 10);
+        const alt = (extraTens === 0 && ones === 0) ? 100 : (extraTens * 10 + ones);
+        alts.push(alt);
+      }
+      finalRoll = modCount > 0 ? Math.min(...alts) : Math.max(...alts);
+      detail = `${alts.join(' / ')} → ${finalRoll}`;
+    }
+
+    return formatRollGrade(finalRoll, t, detail, modCount);
+  }
+
+  function formatModCount(mc) {
+    const n = Number(mc) || 0;
+    if (n > 0) return `奖励骰 ×${n}`;
+    if (n < 0) return `惩罚骰 ×${Math.abs(n)}`;
+    return '常规 1d100';
   }
 
   /**
-   * 结算一次「招架反击」或「闪避」应对检定（干员与敌人通用）
+   * 列出干员/单位全部可选检定基准（全部导入技能 + 基础四项 + 心智四项 + 幸运）并智能推选默认值
    */
-  function resolveDefenseCheck(unit, choice, distCells) {
+  function getUnitCheckOptions(unit, modeHint, hintText) {
+    const opts = [];
+    const seen = new Set();
+    const bs = unit?.baseStats || {};
+
+    const combatPriority = ['拳法', '剑术', '刀术', '战术射击', '招架反击', '投掷', '偷袭特化', '缴械', '战时急救', '临时护盾', '危险感知', '敌我识别', '肾上腺素冲锋', '闪避', '潜行'];
+    const prioMap = new Map(combatPriority.map((n, i) => [n, i]));
+
+    const rawSkills = [];
+    if (Array.isArray(unit?.allSkills) && unit.allSkills.length > 0) {
+      unit.allSkills.forEach((s) => rawSkills.push(s));
+    }
+    if (Array.isArray(unit?.notableSkills)) {
+      unit.notableSkills.forEach((s) => {
+        if (!rawSkills.some((x) => x.name === s.name)) rawSkills.push(s);
+      });
+    }
+
+    // 排序：已投点战斗技能 > 专精生活技能 > 其余基础 15 战斗技能 > 其他基础 15 技能
+    rawSkills.sort((a, b) => {
+      const aCombat = prioMap.has(a.name) ? 1 : 0;
+      const bCombat = prioMap.has(b.name) ? 1 : 0;
+      const aRaised = (a.val || 0) > 15 ? 1 : 0;
+      const bRaised = (b.val || 0) > 15 ? 1 : 0;
+      if (aCombat !== bCombat) return bCombat - aCombat;
+      if (aRaised !== bRaised) return bRaised - aRaised;
+      if ((b.val || 0) !== (a.val || 0)) return (b.val || 0) - (a.val || 0);
+      return (prioMap.get(a.name) ?? 999) - (prioMap.get(b.name) ?? 999);
+    });
+
+    rawSkills.forEach((sk) => {
+      if (!sk || !sk.name || seen.has(sk.name)) return;
+      seen.add(sk.name);
+      opts.push({ id: `skill:${sk.name}`, group: '技能', label: sk.name, val: Math.max(1, Math.min(100, Number(sk.val) || 15)) });
+    });
+
+    // 确保核心防卫与常备面板值始终可选
+    const parryVal = Math.max(1, Number(unit?.parry) || 15);
+    const dodgeVal = Math.max(1, Number(unit?.dodge) || 20);
+    if (!seen.has('招架反击')) {
+      seen.add('招架反击');
+      opts.push({ id: 'skill:招架反击', group: '技能', label: '招架反击', val: parryVal });
+    }
+    if (!seen.has('闪避')) {
+      seen.add('闪避');
+      opts.push({ id: 'skill:闪避', group: '技能', label: '闪避', val: dodgeVal });
+    }
+
+    const attrs = [
+      ['strength', '物理强度', bs.strength ?? Math.min(93, Math.max(40, (Number(unit?.atk) || 5) * 10))],
+      ['arts', '源石技艺适应性', bs.arts ?? Math.min(93, (Number(unit?.maxSp) || 0) * 5)],
+      ['mobility', '战场机动', bs.mobility ?? (Number(unit?.mobility) || 50)],
+      ['endurance', '生理耐受', bs.endurance ?? Math.min(93, (Number(unit?.maxHp) || 20) * 2)],
+      ['will', '精神意志', bs.will ?? Math.min(93, Math.max(40, (Number(unit?.res) || 2) * 15 + 15))],
+      ['iq', '智商', bs.iq ?? 60],
+      ['edu', '教育', bs.edu ?? 60],
+      ['charm', '个人魅力', bs.charm ?? 60],
+      ['luck', '幸运值', Number(unit?.luck) || 55]
+    ];
+    attrs.forEach(([k, label, v]) => {
+      const num = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+      opts.push({ id: `attr:${k}`, group: '属性', label, val: num });
+    });
+
+    // 智能推断最合理的默认检定项
+    let defaultId = 'attr:strength';
+    const byId = new Map(opts.map((o) => [o.id, o]));
+
+    if (modeHint === 'arts') {
+      defaultId = 'attr:arts';
+    } else if (modeHint === 'parry') {
+      defaultId = 'skill:招架反击';
+    } else if (modeHint === 'dodge') {
+      defaultId = 'skill:闪避';
+    } else {
+      let matchedHint = null;
+      if (hintText) {
+        for (const o of opts) {
+          if (o.group === '技能' && hintText.includes(o.label)) {
+            if (!matchedHint || o.val > matchedHint.val) matchedHint = o;
+          }
+        }
+      }
+      if (matchedHint) {
+        defaultId = matchedHint.id;
+      } else {
+        const rType = getEffectiveRangeType(unit);
+        const meleeSkills = ['拳法', '剑术', '刀术', '招架反击', '缴械', '投掷', '偷袭特化'];
+        const rangedSkills = ['战术射击', '投掷'];
+        const pool = rType === 'melee' ? meleeSkills : rangedSkills;
+        let best = null;
+        for (const name of pool) {
+          const item = byId.get(`skill:${name}`);
+          if (item && item.val > 15) {
+            if (!best || item.val > best.val) best = item;
+          }
+        }
+        if (best) {
+          defaultId = best.id;
+        } else if (rType === 'ranged' && (Number(unit?.artsAtk) || 0) > (Number(unit?.atk) || 0) && (byId.get('attr:arts')?.val || 0) >= 40) {
+          defaultId = 'attr:arts';
+        } else {
+          defaultId = 'attr:strength';
+        }
+      }
+    }
+
+    return { options: opts, defaultId };
+  }
+
+  function computeAttackAutoMod(src, dst, distCells, actionType, state) {
+    const tDefs = TERRAIN_TYPES;
+    const srcElev = tDefs[state.terrains[`${Math.floor(src.x)},${Math.floor(src.y)}`]]?.elevation || 0;
+    const dstElev = tDefs[state.terrains[`${Math.floor(dst.x)},${Math.floor(dst.y)}`]]?.elevation || 0;
+    const elevDiff = srcElev - dstElev;
+    const rangeEval = evaluateAttackRange(src, distCells);
+    const isArts = actionType === 'arts_basic' || actionType === 'arts_full';
+
+    let autoMod = 0;
+    const modNotes = [];
+    if ((src.statuses || []).includes('suppressed')) {
+      autoMod -= 1;
+      modNotes.push('自身压制(惩罚骰)');
+    }
+    if ((dst.statuses || []).includes('prone') && distCells <= 1.8 && !isArts) {
+      autoMod += 1;
+      modNotes.push('目标倒地(近战奖励骰)');
+    }
+    if (elevDiff >= 2 && distCells > 1.5) {
+      autoMod += 1;
+      modNotes.push('高两级高台(奖励骰)');
+    }
+    if (rangeEval.status === 'penalty') {
+      autoMod -= 1;
+      modNotes.push(`${rangeEval.label}(惩罚骰)`);
+    }
+    const elevBonus = (distCells > 1.5 && elevDiff >= 1) ? (elevDiff >= 2 ? 3 : 2) : 0;
+    return { autoMod, modNotes, elevBonus, elevDiff, rangeEval };
+  }
+
+  /**
+   * 结算一次「招架反击」或「闪避」应对检定（干员与敌人通用，支持自定义基准与多奖惩骰）
+   */
+  function resolveDefenseCheck(unit, choice, distCells, opts) {
+    const o = opts || {};
+    const modCount = Math.max(-4, Math.min(4, Number(o.modCount) || 0));
     const statuses = unit.statuses || [];
     if (choice === 'tank') {
       return {
@@ -399,6 +574,8 @@
         fullNegate: false,
         blockValue: 0,
         counterText: '',
+        gainSpiritPts: 0,
+        gainOriginiumPts: 0,
         summary: `${unit.name} 选择【硬吃】，直接按护甲(${unit.armor})/法抗(${unit.res})结算。`
       };
     }
@@ -412,6 +589,8 @@
         fullNegate: false,
         blockValue: 0,
         counterText: '',
+        gainSpiritPts: 0,
+        gainOriginiumPts: 0,
         summary: `${unit.name} 处于失能状态无法应对，只能硬吃伤害！`
       };
     }
@@ -426,32 +605,41 @@
           fullNegate: false,
           blockValue: 0,
           counterText: '',
+          gainSpiritPts: 0,
+          gainOriginiumPts: 0,
           summary: `${unit.name} 处于「倒地」状态，不可闪避！`
         };
       }
-      const dodgeVal = Number(unit.dodge) || 20;
-      const r = rollD100(dodgeVal, 'normal');
+      const dodgeVal = Number(o.checkTarget) || Number(unit.dodge) || 20;
+      const checkLabel = o.checkLabel || '闪避';
+      const r = rollD100(dodgeVal, modCount);
       const success = r.tier >= 1;
+      const modTag = modCount !== 0 ? ` [${formatModCount(modCount)}]` : '';
       return {
         choice: 'dodge',
         choiceLabel: '闪避',
-        reason: `检定闪避值 ${dodgeVal}`,
+        checkLabel,
+        reason: `检定${checkLabel} ${dodgeVal}${modTag}`,
         rollResult: r,
         fullNegate: success,
         blockValue: 0,
         counterText: '',
+        gainSpiritPts: 0,
+        gainOriginiumPts: 0,
         summary: success
-          ? `${unit.name} 闪避判定 ${r.roll}/${dodgeVal}【${r.grade}】→ 完全规避本次伤害（0 伤）！`
-          : `${unit.name} 闪避判定 ${r.roll}/${dodgeVal}【${r.grade}】→ 闪避失败，吃满全额伤害！`
+          ? `${unit.name} ${checkLabel}判定 ${r.roll}/${dodgeVal}【${r.grade}】${modTag}→ 完全规避本次伤害（0 伤）！`
+          : `${unit.name} ${checkLabel}判定 ${r.roll}/${dodgeVal}【${r.grade}】${modTag}→ 闪避失败，吃满全额伤害！`
       };
     }
 
     // 招架反击 / 格挡
-    const parryVal = Number(unit.parry) || 15;
-    const learned = parryVal > 15;
-    const r = rollD100(parryVal, 'normal');
+    const parryVal = Number(o.checkTarget) || Number(unit.parry) || 15;
+    const checkLabel = o.checkLabel || '招架反击';
+    const learned = (Number(unit.parry) || 15) > 15 || parryVal > 15;
+    const r = rollD100(parryVal, modCount);
     const atkBase = Number(unit.atk) || 5;
     const inCounterRange = distCells == null || distCells <= Math.max(1.8, Number(unit.range) || 1.8);
+    const modTag = modCount !== 0 ? ` [${formatModCount(modCount)}]` : '';
 
     if (r.tier >= 3) {
       const counterStr = learned && inCounterRange
@@ -460,12 +648,18 @@
       return {
         choice: 'parry',
         choiceLabel: '招架反击',
-        reason: `检定招架反击 ${parryVal}`,
+        checkLabel,
+        atkBase,
+        inCounterRange,
+        learned,
+        reason: `检定${checkLabel} ${parryVal}${modTag}`,
         rollResult: r,
         fullNegate: true,
         blockValue: 999,
         counterText: counterStr,
-        summary: `${unit.name} 招架判定 ${r.roll}/${parryVal}【${r.grade}】→ 完美全挡！${counterStr}`
+        gainSpiritPts: 0,
+        gainOriginiumPts: 0,
+        summary: `${unit.name} ${checkLabel}判定 ${r.roll}/${parryVal}【${r.grade}】${modTag}→ 完美全挡！${counterStr}`
       };
     }
 
@@ -477,12 +671,18 @@
       return {
         choice: 'parry',
         choiceLabel: '招架反击',
-        reason: `检定招架反击 ${parryVal}`,
+        checkLabel,
+        atkBase,
+        inCounterRange,
+        learned,
+        reason: `检定${checkLabel} ${parryVal}${modTag}`,
         rollResult: r,
         fullNegate: false,
         blockValue,
         counterText: counterStr,
-        summary: `${unit.name} 招架判定 ${r.roll}/${parryVal}【${r.grade}】→ 格挡抵消 ${blockValue} 点伤害！${counterStr}`
+        gainSpiritPts: 0,
+        gainOriginiumPts: 0,
+        summary: `${unit.name} ${checkLabel}判定 ${r.roll}/${parryVal}【${r.grade}】${modTag}→ 格挡抵消 ${blockValue} 点伤害！${counterStr}`
       };
     }
 
@@ -491,24 +691,136 @@
       return {
         choice: 'parry',
         choiceLabel: '招架反击',
-        reason: `检定招架反击 ${parryVal}`,
+        checkLabel,
+        atkBase,
+        inCounterRange,
+        learned,
+        reason: `检定${checkLabel} ${parryVal}${modTag}`,
         rollResult: r,
         fullNegate: false,
         blockValue,
         counterText: '',
-        summary: `${unit.name} 招架判定 ${r.roll}/${parryVal}【${r.grade}】→ 格挡抵消 ${blockValue} 点伤害，余伤再扣护甲。`
+        gainSpiritPts: 0,
+        gainOriginiumPts: 0,
+        summary: `${unit.name} ${checkLabel}判定 ${r.roll}/${parryVal}【${r.grade}】${modTag}→ 格挡抵消 ${blockValue} 点伤害，余伤再扣护甲。`
       };
     }
 
     return {
       choice: 'parry',
       choiceLabel: '招架反击',
-      reason: `检定招架反击 ${parryVal}`,
+      checkLabel,
+      atkBase,
+      inCounterRange,
+      learned,
+      reason: `检定${checkLabel} ${parryVal}${modTag}`,
       rollResult: r,
       fullNegate: false,
       blockValue: 0,
       counterText: '',
-      summary: `${unit.name} 招架判定 ${r.roll}/${parryVal}【${r.grade}】→ 格挡失败（获得 1 点战意点），直接承伤。`
+      gainSpiritPts: 1,
+      gainOriginiumPts: 0,
+      summary: `${unit.name} ${checkLabel}判定 ${r.roll}/${parryVal}【${r.grade}】${modTag}→ 格挡失败（+1 战意点），直接承伤。`
+    };
+  }
+
+  /**
+   * 受击时触发反应式源石技艺（如锐蚀棱镜《折射屏障MKⅡ》：受击前提触发 + 优势招架/反击/强化必成）
+   */
+  function resolveReactiveArtsDefense(unit, artsMode, distCells, opts) {
+    const o = opts || {};
+    const modCount = Math.max(-4, Math.min(4, Number(o.modCount) || 0));
+    const isFull = artsMode === 'arts_full';
+    const clauses = isFull ? ['前提词条', '效果词条', '强化词条'] : ['前提词条', '效果词条'];
+    const spNeed = isFull ? 4 : 2;
+    const bs = unit.baseStats || {};
+    const artsSkill = Math.max(10, Math.min(98, Number(o.artsCheckTarget) || Number(bs.arts) || ((Number(unit.artsAtk) || 6) * 10)));
+    const artsObj = unit.arts || {};
+    const artsName = artsObj.name || '受击源石技艺';
+    const modTag = modCount !== 0 ? ` [${formatModCount(modCount)}]` : '';
+
+    const rolls = [];
+    let allSuccess = true;
+    for (let i = 0; i < clauses.length; i++) {
+      const r = rollD100(artsSkill, modCount);
+      rolls.push({ label: clauses[i], result: r });
+      if (r.tier < 1) {
+        allSuccess = false;
+        break;
+      }
+    }
+
+    const spCost = allSuccess ? spNeed : Math.max(1, Math.floor(spNeed / 2));
+    const gainOriginiumPts = allSuccess ? 0 : 1;
+    const rollStr = rolls.map((x) => `${x.label}:${x.result.roll}/${artsSkill}(${x.result.grade})`).join(' → ');
+
+    let linkedParry = null;
+    let fullNegate = false;
+    let blockValue = 0;
+    let gainSpiritPts = 0;
+    const effectText = artsObj.effect || '';
+    const overloadText = artsObj.overload || '';
+    const grantsAdv = /优势|奖励骰/.test(effectText);
+    const forcesSuccess = isFull && /强制.*成功|必定成功/.test(overloadText);
+    const counterHintMatch = (isFull ? `${overloadText} ${effectText}` : effectText).match(/([^\n。；;]*?(?:反击|额外.*攻击|1d[\d~～+＋]+)[^\n。；;]*)/i);
+    let counterText = '';
+
+    if (allSuccess) {
+      if (forcesSuccess) {
+        fullNegate = true;
+        blockValue = 999;
+        counterText = counterHintMatch ? `强化生效（防御强制成功，0伤）！${counterHintMatch[1]}` : '强化词条生效：本次防御强制成功，0 伤！';
+      } else if (o.linkParry) {
+        const parryMod = modCount + (grantsAdv ? 1 : 0);
+        linkedParry = resolveDefenseCheck(unit, 'parry', distCells, {
+          modCount: parryMod,
+          checkTarget: o.parryTarget,
+          checkLabel: o.parryLabel || '招架反击'
+        });
+        fullNegate = linkedParry.fullNegate;
+        blockValue = linkedParry.blockValue;
+        gainSpiritPts = linkedParry.gainSpiritPts || 0;
+        const extra = counterHintMatch ? ` ｜ 技艺效应：${counterHintMatch[1]}` : '';
+        counterText = `${linkedParry.counterText || ''}${extra}`.replace(/^ ｜ /, '');
+      } else if (counterHintMatch) {
+        counterText = `技艺效应：${counterHintMatch[1]}`;
+      }
+    }
+
+    const activeFailRoll = allSuccess ? null : rolls[rolls.length - 1].result;
+    const summaryParts = [
+      allSuccess
+        ? `${unit.name} 触发受击源石技艺「${artsName}·${isFull ? '强化' : '基础'}」成功！${rollStr}${modTag}（耗 ${spCost} SP）`
+        : `${unit.name} 受击施放「${artsName}」中断！${rollStr}${modTag}（耗 ${spCost} SP，+1 源能点）`
+    ];
+    if (linkedParry) summaryParts.push(linkedParry.summary);
+
+    return {
+      choice: 'reactive_arts',
+      artsMode,
+      artsName,
+      artsObj,
+      artsSkill,
+      clauses,
+      rolls,
+      allSuccess,
+      spNeed,
+      spCost,
+      modCount,
+      linkParry: Boolean(o.linkParry),
+      grantsAdv,
+      forcesSuccess,
+      linkedParry,
+      choiceLabel: `受击源石技艺 · ${artsName}`,
+      reason: `前提/效果检定 ${artsSkill}${modTag}${grantsAdv ? '（效果含优势招架 +1奖励骰）' : ''}`,
+      rollResult: linkedParry ? linkedParry.rollResult : activeFailRoll,
+      artsFailRoll: activeFailRoll,
+      fullNegate,
+      blockValue,
+      counterText,
+      gainOriginiumPts,
+      gainSpiritPts,
+      summary: summaryParts.join(' ｜ ')
     };
   }
 
@@ -563,57 +875,27 @@
 
   /**
    * 干员主动攻击 / 源石技艺 / 专精战技 综合判定引擎
-   * action: { type: 'basic' | 'arts_basic' | 'arts_full' | 'skill', skillIndex?, skillText? }
+   * action: { type: 'basic' | 'arts_basic' | 'arts_full' | 'skill', skillIndex?, skillText?, checkVal?, checkLabel?, userModDelta? }
    */
   function resolveOperatorAttack(src, dst, action, state) {
     const distCells = Math.hypot(dst.x - src.x, dst.y - src.y);
-    const tDefs = TERRAIN_TYPES;
-    const srcElev = tDefs[state.terrains[`${Math.floor(src.x)},${Math.floor(src.y)}`]]?.elevation || 0;
-    const dstElev = tDefs[state.terrains[`${Math.floor(dst.x)},${Math.floor(dst.y)}`]]?.elevation || 0;
-    const elevDiff = srcElev - dstElev;
-    const rangeEval = evaluateAttackRange(src, distCells);
+    const { autoMod, modNotes: baseModNotes, elevBonus } = computeAttackAutoMod(src, dst, distCells, action.type, state);
+    const userDelta = Math.max(-4, Math.min(4, Number(action.userModDelta) || 0));
+    const totalMod = Math.max(-4, Math.min(4, autoMod + userDelta));
+    const modNotes = [...baseModNotes];
+    if (userDelta !== 0) {
+      modNotes.push(`手动修正(${userDelta > 0 ? `奖励骰 +${userDelta}` : `惩罚骰 ${userDelta}`})`);
+    }
+    const modTag = totalMod !== 0 ? ` [${formatModCount(totalMod)}]` : '';
 
-    // 汇总有利（奖励骰）与不利（惩罚骰）
-    let advantage = 0;
-    const modNotes = [];
-    if ((src.statuses || []).includes('suppressed')) {
-      advantage -= 1;
-      modNotes.push('自身压制(惩罚骰)');
-    }
-    if ((dst.statuses || []).includes('prone') && distCells <= 1.8 && action.type !== 'arts_basic' && action.type !== 'arts_full') {
-      advantage += 1;
-      modNotes.push('目标倒地(近战奖励骰)');
-    }
-    if (elevDiff >= 2 && distCells > 1.5) {
-      advantage += 1;
-      modNotes.push('高两级高台(奖励骰)');
-    }
-    if (rangeEval.status === 'penalty') {
-      advantage -= 1;
-      modNotes.push(`${rangeEval.label}(惩罚骰)`);
-    }
-    const mod = advantage > 0 ? 'bonus' : advantage < 0 ? 'penalty' : 'normal';
-    const elevBonus = (distCells > 1.5 && elevDiff >= 1) ? (elevDiff >= 2 ? 3 : 2) : 0;
-
-    // 辅助：查找干员最匹配的战斗技能目标值
-    const notable = Array.isArray(src.notableSkills) ? src.notableSkills : [];
-    const findSkillTarget = (hintText) => {
-      if (hintText && notable.length > 0) {
-        for (const sk of notable) {
-          if (sk.name && hintText.includes(sk.name)) {
-            return { skillName: sk.name, val: sk.val };
-          }
-        }
+    // 获取明确的目标技能/属性值（优先采用玩家下拉框选择的基准）
+    const resolveCheckTarget = (modeHint, hintText) => {
+      if (Number(action.checkVal) > 0 && action.checkLabel) {
+        return { skillName: action.checkLabel, val: Math.max(1, Math.min(100, Number(action.checkVal))) };
       }
-      const combatNames = ['战术射击', '剑术', '刀术', '拳法', '投掷', '偷袭特化', '招架反击', '战时急救', '临时护盾'];
-      for (const cn of combatNames) {
-        const hit = notable.find((s) => s.name === cn);
-        if (hit) return { skillName: hit.name, val: hit.val };
-      }
-      // 兜底：若没有导入技能表，按物理强度/招架/机动估算一个合理检定值 (常规 60-80)
-      const bs = src.baseStats || {};
-      const est = Math.max(55, Math.min(85, Math.max(Number(src.parry) || 0, Number(bs.strength) || 60, Number(src.mobility) || 60)));
-      return { skillName: '战斗技能', val: est };
+      const { options, defaultId } = getUnitCheckOptions(src, modeHint, hintText);
+      const picked = options.find((o) => o.id === defaultId) || options[0];
+      return { skillName: picked ? picked.label : '物理强度', val: picked ? picked.val : 60 };
     };
 
     // ---------- 1) 源石技艺（基础施法 2词条 / 完全施法 3词条） ----------
@@ -623,7 +905,9 @@
       const apCost = isFull ? 3 : 2;
       const spNeed = isFull ? 4 : 2;
       const bs = src.baseStats || {};
-      const artsSkill = Math.max(40, Math.min(93, Number(bs.arts) || ((Number(src.artsAtk) || 6) * 10 + 5)));
+      const artsSkill = Number(action.checkVal) > 0
+        ? Math.max(1, Math.min(100, Number(action.checkVal)))
+        : Math.max(10, Math.min(98, Number(bs.arts) || ((Number(src.artsAtk) || 6) * 10)));
       const artsName = (src.arts && src.arts.name) ? src.arts.name : '源石技艺';
 
       const rolls = [];
@@ -632,7 +916,7 @@
       let effectTier = 0;
 
       for (let i = 0; i < clauses.length; i++) {
-        const r = rollD100(artsSkill, mod);
+        const r = rollD100(artsSkill, totalMod);
         rolls.push({ label: clauses[i], result: r });
         if (r.tier < 1) {
           allSuccess = false;
@@ -654,7 +938,11 @@
         actionType: action.type,
         actionTitle: title,
         dmgMode: 'arts',
+        clauses,
+        checkTarget: artsSkill,
+        totalMod,
         apCost,
+        spNeed,
         spCost,
         gainOriginiumPts: failCount,
         gainSpiritPts: 0,
@@ -668,8 +956,8 @@
         rawDmg,
         modNotes,
         summary: allSuccess
-          ? `【${src.name}】施放「${title}」成功！${rollStr} ｜ 术式伤害基数 ${baseRoll}×${finalTier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}（耗 ${spCost} SP）`
-          : `【${src.name}】施放「${title}」中断！${rollStr}（耗 ${spCost} SP，+1 源能点）`
+          ? `【${src.name}】施放「${title}」成功！${rollStr}${modTag} ｜ 术式伤害基数 ${baseRoll}×${finalTier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}（耗 ${spCost} SP）`
+          : `【${src.name}】施放「${title}」中断！${rollStr}${modTag}（耗 ${spCost} SP，+1 源能点）`
       };
     }
 
@@ -677,10 +965,9 @@
     if (action.type === 'skill') {
       const fullText = action.skillText || '专精战技';
       const shortName = fullText.split(/[:：]/)[0].slice(0, 18);
-      const matched = findSkillTarget(fullText);
-      // V2.0 自创战技门槛 80，若角色未导入细技能表则专精战技检定值至少给到 75 供参考
-      const targetVal = notable.length > 0 ? matched.val : Math.max(75, matched.val);
-      const r = rollD100(targetVal, mod);
+      const matched = resolveCheckTarget('skill', fullText);
+      const targetVal = matched.val;
+      const r = rollD100(targetVal, totalMod);
       const hit = r.tier >= 1;
       const baseCap = Math.max(1, Number(src.atk) || 6);
       const baseRoll = hit ? (Math.floor(Math.random() * baseCap) + 1) : 0;
@@ -691,7 +978,11 @@
         actionTitle: `战技 · ${shortName}`,
         skillDetail: fullText,
         dmgMode: 'phys',
+        checkLabel: matched.skillName,
+        checkTarget: targetVal,
+        totalMod,
         apCost: 2,
+        spNeed: 0,
         spCost: 0,
         gainOriginiumPts: 0,
         gainSpiritPts: hit ? 0 : 1,
@@ -705,14 +996,14 @@
         rawDmg,
         modNotes,
         summary: hit
-          ? `【${src.name}】发动「${shortName}」${r.roll}/${targetVal}【${r.grade}】！伤害基数 ${baseRoll}×${r.tier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}`
-          : `【${src.name}】发动「${shortName}」${r.roll}/${targetVal}【${r.grade}】，未能生效（+1 战意点）`
+          ? `【${src.name}】以「${matched.skillName}」发动「${shortName}」${r.roll}/${targetVal}【${r.grade}】${modTag}！伤害基数 ${baseRoll}×${r.tier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}`
+          : `【${src.name}】以「${matched.skillName}」发动「${shortName}」${r.roll}/${targetVal}【${r.grade}】${modTag}，未能生效（+1 战意点）`
       };
     }
 
-    // ---------- 3) 常规攻击（1 AP，1 次战斗技能判定） ----------
-    const matched = findSkillTarget('');
-    const r = rollD100(matched.val, mod);
+    // ---------- 3) 常规攻击（1 AP，按玩家选定的技能/属性判定） ----------
+    const matched = resolveCheckTarget('basic', '');
+    const r = rollD100(matched.val, totalMod);
     const hit = r.tier >= 1;
     const baseCap = Math.max(1, Number(src.atk) || 5);
     const baseRoll = hit ? (Math.floor(Math.random() * baseCap) + 1) : 0;
@@ -722,7 +1013,11 @@
       actionType: 'basic',
       actionTitle: `常规攻击 (${matched.skillName})`,
       dmgMode: 'phys',
+      checkLabel: matched.skillName,
+      checkTarget: matched.val,
+      totalMod,
       apCost: 1,
+      spNeed: 0,
       spCost: 0,
       gainOriginiumPts: 0,
       gainSpiritPts: hit ? 0 : 1,
@@ -736,8 +1031,380 @@
       rawDmg,
       modNotes,
       summary: hit
-        ? `【${src.name}】常规攻击 ${r.roll}/${matched.val}【${r.grade}】！伤害基数 ${baseRoll}×${r.tier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}`
-        : `【${src.name}】常规攻击 ${r.roll}/${matched.val}【${r.grade}】，未命中（+1 战意点）`
+        ? `【${src.name}】常规攻击（${matched.skillName}）${r.roll}/${matched.val}【${r.grade}】${modTag}！伤害基数 ${baseRoll}×${r.tier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}`
+        : `【${src.name}】常规攻击（${matched.skillName}）${r.roll}/${matched.val}【${r.grade}】${modTag}，未命中（+1 战意点）`
+    };
+  }
+
+  function getOriginiumOverrideCost(unit) {
+    const tagRace = `${unit?.race || ''} ${unit?.tag || ''}`;
+    return /巨兽/.test(tagRace) ? 2 : 3;
+  }
+
+  function canUsePointOverride(rollRes, unit, ptType, preFailBonus) {
+    if (!rollRes || rollRes.tier >= 1 || !unit) {
+      return { ok: false, cost: 0, available: 0, reason: '' };
+    }
+    const avail = Math.max(0, (Number(unit[ptType]) || 0) - (Number(preFailBonus) || 0));
+    if (ptType === 'luck') {
+      if (rollRes.roll >= 96) {
+        return { ok: false, cost: 0, available: avail, reason: '大失败(≥96)不可用幸运值挽救' };
+      }
+      const diff = rollRes.roll - rollRes.target;
+      if (diff < 1 || diff > 8) {
+        return { ok: false, cost: diff, available: avail, reason: `差 ${diff} 点，超出幸运挽救上限(最多 8 点)` };
+      }
+      return {
+        ok: avail >= diff,
+        cost: diff,
+        available: avail,
+        label: `耗 ${diff} 幸运挽救`,
+        reason: avail >= diff ? '' : `幸运值不足（需 ${diff}，当前 ${avail}）`
+      };
+    }
+    if (ptType === 'spiritPts') {
+      const cost = 3;
+      return {
+        ok: avail >= cost,
+        cost,
+        available: avail,
+        label: `耗 ${cost} 战意改判`,
+        reason: avail >= cost ? '' : `战意点不足（需 ${cost}，当前 ${avail}）`
+      };
+    }
+    if (ptType === 'originiumPts') {
+      const cost = getOriginiumOverrideCost(unit);
+      return {
+        ok: avail >= cost,
+        cost,
+        available: avail,
+        label: `耗 ${cost} 源能改判`,
+        reason: avail >= cost ? '' : `源能点不足（需 ${cost}，当前 ${avail}）`
+      };
+    }
+    return { ok: false, cost: 0, available: avail, reason: '' };
+  }
+
+  function _markRollOverridden(origRoll, tagText, noteText) {
+    return {
+      roll: origRoll.roll,
+      target: origRoll.target,
+      mode: origRoll.mode,
+      modCount: origRoll.modCount || 0,
+      detail: origRoll.detail,
+      grade: `成功 · 1段 (${tagText})`,
+      tier: 1,
+      color: '#fbbf24',
+      note: noteText,
+      overridden: true,
+      origGrade: origRoll.grade
+    };
+  }
+
+  /**
+   * 消耗 幸运值(1:1差值, ≤8且非大失败) / 战意点(3) / 源能点(3或巨兽2) 改判失败的进攻/施法检定
+   */
+  function applyRollOverrideToAttack(src, dst, atkRes, ptType, state) {
+    if (!atkRes || atkRes.hit || !Array.isArray(atkRes.rolls)) {
+      return { ok: false, reason: '当前判定已成功' };
+    }
+    const failIdx = atkRes.rolls.findIndex((x) => x.result && x.result.tier < 1);
+    if (failIdx < 0) return { ok: false, reason: '未找到失败词条' };
+
+    const isArts = atkRes.actionType === 'arts_basic' || atkRes.actionType === 'arts_full';
+    if (ptType === 'spiritPts' && isArts) return { ok: false, reason: '源石技艺检定应使用源能点或幸运值' };
+    if (ptType === 'originiumPts' && !isArts) return { ok: false, reason: '常规/战技检定应使用战意点或幸运值' };
+
+    const preFailBonus = ptType === 'spiritPts'
+      ? (atkRes.gainSpiritPts || 0)
+      : ptType === 'originiumPts' ? (atkRes.gainOriginiumPts || 0) : 0;
+
+    const failEntry = atkRes.rolls[failIdx];
+    const chk = canUsePointOverride(failEntry.result, src, ptType, preFailBonus);
+    if (!chk.ok) return { ok: false, reason: chk.reason || '点数不足，无法改判' };
+
+    const tagText = ptType === 'luck' ? '幸运挽救' : ptType === 'originiumPts' ? '源能改判' : '战意改判';
+    const noteText = `已消耗 ${chk.cost} 点${ptType === 'luck' ? '幸运值' : ptType === 'originiumPts' ? '源能点' : '战意点'}强行改为成功`;
+    const nextRolls = atkRes.rolls.map((item, idx) => (
+      idx === failIdx
+        ? { label: item.label, result: _markRollOverridden(item.result, tagText, noteText) }
+        : { label: item.label, result: { ...item.result } }
+    ));
+
+    const prevSpCost = atkRes.spCost || 0;
+    const prevSpiritGain = atkRes.gainSpiritPts || 0;
+    const prevOrigGain = atkRes.gainOriginiumPts || 0;
+    const modCount = atkRes.totalMod || 0;
+    const modTag = modCount !== 0 ? ` [${formatModCount(modCount)}]` : '';
+    const distCells = dst ? Math.hypot(dst.x - src.x, dst.y - src.y) : 1;
+
+    if (isArts) {
+      const clauses = atkRes.clauses || ['前提词条', '效果词条'];
+      const artsSkill = Number(atkRes.checkTarget) || 55;
+      let allSuccess = nextRolls.every((x) => x.result.tier >= 1);
+      if (allSuccess) {
+        for (let i = nextRolls.length; i < clauses.length; i++) {
+          const r = rollD100(artsSkill, modCount);
+          nextRolls.push({ label: clauses[i], result: r });
+          if (r.tier < 1) {
+            allSuccess = false;
+            break;
+          }
+        }
+      }
+
+      const spNeed = atkRes.spNeed || (atkRes.actionType === 'arts_full' ? 4 : 2);
+      const spCost = allSuccess ? spNeed : Math.max(1, Math.floor(spNeed / 2));
+      const effectTier = (nextRolls[1] && nextRolls[1].result) ? Math.max(1, nextRolls[1].result.tier) : 1;
+      const finalTier = allSuccess ? effectTier : 0;
+      const baseCap = Math.max(1, Number(atkRes.baseCap) || Number(src.artsAtk) || Math.floor(artsSkill / 10) || 5);
+      const baseRoll = allSuccess ? (Math.floor(Math.random() * baseCap) + 1) : 0;
+      const elevBonus = Number(atkRes.elevBonus) || 0;
+      const rawDmg = allSuccess ? (baseRoll * finalTier + elevBonus) : 0;
+      const rollStr = nextRolls.map((x) => `${x.label}:${x.result.roll}/${artsSkill}(${x.result.grade})`).join(' → ');
+
+      const nextAtk = {
+        ...atkRes,
+        rolls: nextRolls,
+        hit: allSuccess,
+        tier: finalTier,
+        pierceHalf: finalTier >= 3,
+        baseRoll,
+        rawDmg,
+        spCost,
+        gainOriginiumPts: allSuccess ? 0 : 1,
+        gainSpiritPts: 0,
+        summary: allSuccess
+          ? `【${src.name}】「${atkRes.actionTitle}」经${tagText}生效！${rollStr}${modTag} ｜ 术式伤害基数 ${baseRoll}×${finalTier}段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}（共耗 ${spCost} SP）`
+          : `【${src.name}】「${atkRes.actionTitle}」前序${tagText}，但后续词条中断！${rollStr}${modTag}（+1 源能点）`
+      };
+      const enemyDefRes = (allSuccess && dst && dst.faction === 'enemy') ? decideEnemyDefense(dst, distCells) : null;
+      return {
+        ok: true,
+        atkRes: nextAtk,
+        enemyDefRes,
+        costType: ptType,
+        costAmount: chk.cost,
+        spDelta: spCost - prevSpCost,
+        gainSpiritDelta: -prevSpiritGain,
+        gainOriginiumDelta: nextAtk.gainOriginiumPts - prevOrigGain
+      };
+    }
+
+    // 常规攻击 / 专精战技
+    const r = nextRolls[0].result;
+    const baseCap = Math.max(1, Number(atkRes.baseCap) || Number(src.atk) || 5);
+    const baseRoll = Math.floor(Math.random() * baseCap) + 1;
+    const elevBonus = Number(atkRes.elevBonus) || 0;
+    const rawDmg = baseRoll * r.tier + elevBonus;
+    const nextAtk = {
+      ...atkRes,
+      rolls: nextRolls,
+      hit: true,
+      tier: r.tier,
+      pierceHalf: false,
+      baseRoll,
+      rawDmg,
+      gainSpiritPts: 0,
+      gainOriginiumPts: 0,
+      summary: `【${src.name}】「${atkRes.actionTitle}」${tagText}成功！${r.roll}/${r.target}【${r.grade}】${modTag} ｜ 伤害基数 ${baseRoll}×1段${elevBonus ? `+${elevBonus}高台` : ''} = ${rawDmg}`
+    };
+    const enemyDefRes = (dst && dst.faction === 'enemy') ? decideEnemyDefense(dst, distCells) : null;
+    return {
+      ok: true,
+      atkRes: nextAtk,
+      enemyDefRes,
+      costType: ptType,
+      costAmount: chk.cost,
+      spDelta: 0,
+      gainSpiritDelta: -prevSpiritGain,
+      gainOriginiumDelta: -prevOrigGain
+    };
+  }
+
+  /**
+   * 消耗 幸运值 / 战意点 / 源能点 改判受击防御或受击触发源石技艺检定
+   */
+  function applyRollOverrideToDefense(dst, defRes, ptType, distCells, opts) {
+    if (!defRes || defRes.fullNegate || !dst) {
+      return { ok: false, reason: '当前防卫已完全规避伤害' };
+    }
+    const o = opts || {};
+    const prevSpCost = defRes.spCost || 0;
+    const prevSpiritGain = defRes.gainSpiritPts || 0;
+    const prevOrigGain = defRes.gainOriginiumPts || 0;
+    const tagText = ptType === 'luck' ? '幸运挽救' : ptType === 'originiumPts' ? '源能改判' : '战意改判';
+    const noteText = `已消耗对应点数${tagText}`;
+
+    // 1) 受击源石技艺
+    if (defRes.choice === 'reactive_arts') {
+      if (!defRes.allSuccess && Array.isArray(defRes.rolls)) {
+        if (ptType === 'spiritPts') return { ok: false, reason: '源石技艺词条须用源能点或幸运值改判' };
+        const failIdx = defRes.rolls.findIndex((x) => x.result && x.result.tier < 1);
+        if (failIdx < 0) return { ok: false, reason: '未找到失败的施法词条' };
+        const preFailBonus = ptType === 'originiumPts' ? prevOrigGain : 0;
+        const chk = canUsePointOverride(defRes.rolls[failIdx].result, dst, ptType, preFailBonus);
+        if (!chk.ok) return { ok: false, reason: chk.reason };
+
+        const nextRolls = defRes.rolls.map((item, idx) => (
+          idx === failIdx
+            ? { label: item.label, result: _markRollOverridden(item.result, tagText, noteText) }
+            : { label: item.label, result: { ...item.result } }
+        ));
+        const clauses = defRes.clauses || ['前提词条', '效果词条'];
+        const modCount = defRes.modCount || 0;
+        const modTag = modCount !== 0 ? ` [${formatModCount(modCount)}]` : '';
+        let allSuccess = nextRolls.every((x) => x.result.tier >= 1);
+        if (allSuccess) {
+          for (let i = nextRolls.length; i < clauses.length; i++) {
+            const r = rollD100(defRes.artsSkill, modCount);
+            nextRolls.push({ label: clauses[i], result: r });
+            if (r.tier < 1) {
+              allSuccess = false;
+              break;
+            }
+          }
+        }
+        const spNeed = defRes.spNeed || (defRes.artsMode === 'arts_full' ? 4 : 2);
+        const spCost = allSuccess ? spNeed : Math.max(1, Math.floor(spNeed / 2));
+        const gainOriginiumPts = allSuccess ? 0 : 1;
+        let linkedParry = null;
+        let fullNegate = false;
+        let blockValue = 0;
+        let gainSpiritPts = 0;
+        let counterText = '';
+        const effectText = (defRes.artsObj && defRes.artsObj.effect) || '';
+        const overloadText = (defRes.artsObj && defRes.artsObj.overload) || '';
+        const counterHintMatch = (defRes.artsMode === 'arts_full' ? `${overloadText} ${effectText}` : effectText)
+          .match(/([^\n。；;]*?(?:反击|额外.*攻击|1d[\d~～+＋]+)[^\n。；;]*)/i);
+
+        if (allSuccess) {
+          if (defRes.forcesSuccess) {
+            fullNegate = true;
+            blockValue = 999;
+            counterText = counterHintMatch ? `强化生效（防御强制成功，0伤）！${counterHintMatch[1]}` : '强化词条生效：本次防御强制成功，0 伤！';
+          } else if (defRes.linkParry) {
+            const parryMod = modCount + (defRes.grantsAdv ? 1 : 0);
+            linkedParry = resolveDefenseCheck(dst, 'parry', distCells, {
+              modCount: parryMod,
+              checkTarget: o.parryTarget,
+              checkLabel: o.parryLabel || '招架反击'
+            });
+            fullNegate = linkedParry.fullNegate;
+            blockValue = linkedParry.blockValue;
+            gainSpiritPts = linkedParry.gainSpiritPts || 0;
+            const extra = counterHintMatch ? ` ｜ 技艺效应：${counterHintMatch[1]}` : '';
+            counterText = `${linkedParry.counterText || ''}${extra}`.replace(/^ ｜ /, '');
+          } else if (counterHintMatch) {
+            counterText = `技艺效应：${counterHintMatch[1]}`;
+          }
+        }
+
+        const rollStr = nextRolls.map((x) => `${x.label}:${x.result.roll}/${defRes.artsSkill}(${x.result.grade})`).join(' → ');
+        const activeFailRoll = allSuccess ? null : nextRolls[nextRolls.length - 1].result;
+        const summaryParts = [
+          allSuccess
+            ? `${dst.name} 受击源石技艺「${defRes.artsName}」经${tagText}成功！${rollStr}${modTag}（共耗 ${spCost} SP）`
+            : `${dst.name} 受击施放「${defRes.artsName}」经${tagText}后仍中断！${rollStr}${modTag}（+1 源能点）`
+        ];
+        if (linkedParry) summaryParts.push(linkedParry.summary);
+
+        const nextDef = {
+          ...defRes,
+          rolls: nextRolls,
+          allSuccess,
+          spCost,
+          gainOriginiumPts,
+          gainSpiritPts,
+          linkedParry,
+          fullNegate,
+          blockValue,
+          counterText,
+          rollResult: linkedParry ? linkedParry.rollResult : activeFailRoll,
+          artsFailRoll: activeFailRoll,
+          summary: summaryParts.join(' ｜ ')
+        };
+        return {
+          ok: true,
+          defRes: nextDef,
+          costType: ptType,
+          costAmount: chk.cost,
+          spDelta: spCost - prevSpCost,
+          gainSpiritDelta: gainSpiritPts - prevSpiritGain,
+          gainOriginiumDelta: gainOriginiumPts - prevOrigGain
+        };
+      }
+
+      // 若源石技艺已成功，联动招架反击失败 -> 可用 幸运 / 战意 改判招架
+      if (defRes.linkedParry && defRes.linkedParry.rollResult && defRes.linkedParry.rollResult.tier < 1) {
+        if (ptType === 'originiumPts') return { ok: false, reason: '联动招架检定须用战意点或幸运值改判' };
+        const preFailBonus = ptType === 'spiritPts' ? prevSpiritGain : 0;
+        const chk = canUsePointOverride(defRes.linkedParry.rollResult, dst, ptType, preFailBonus);
+        if (!chk.ok) return { ok: false, reason: chk.reason };
+        const overRoll = _markRollOverridden(defRes.linkedParry.rollResult, tagText, noteText);
+        const atkBase = defRes.linkedParry.atkBase || Number(dst.atk) || 5;
+        const blockValue = atkBase + 2;
+        const nextLinked = {
+          ...defRes.linkedParry,
+          rollResult: overRoll,
+          blockValue,
+          gainSpiritPts: 0,
+          summary: `${dst.name} ${defRes.linkedParry.checkLabel || '招架反击'}${tagText}成功 ${overRoll.roll}/${overRoll.target}→ 格挡抵消 ${blockValue} 点伤害！`
+        };
+        const nextDef = {
+          ...defRes,
+          linkedParry: nextLinked,
+          rollResult: overRoll,
+          blockValue,
+          gainSpiritPts: 0,
+          summary: `${dst.name}「${defRes.artsName}」联动招架${tagText}成功！抵消 ${blockValue} 点伤害`
+        };
+        return {
+          ok: true,
+          defRes: nextDef,
+          costType: ptType,
+          costAmount: chk.cost,
+          spDelta: 0,
+          gainSpiritDelta: -prevSpiritGain,
+          gainOriginiumDelta: 0
+        };
+      }
+      return { ok: false, reason: '当前防卫检定未处于可改判的失败状态' };
+    }
+
+    // 2) 常规 闪避 / 招架反击 失败改判
+    if (!defRes.rollResult || defRes.rollResult.tier >= 1) {
+      return { ok: false, reason: '当前防卫检定无需改判' };
+    }
+    if (ptType === 'originiumPts') return { ok: false, reason: '物理闪避/招架检定须使用战意点或幸运值' };
+
+    const preFailBonus = ptType === 'spiritPts' ? prevSpiritGain : 0;
+    const chk = canUsePointOverride(defRes.rollResult, dst, ptType, preFailBonus);
+    if (!chk.ok) return { ok: false, reason: chk.reason };
+
+    const overRoll = _markRollOverridden(defRes.rollResult, tagText, noteText);
+    const isDodge = defRes.choice === 'dodge';
+    const atkBase = defRes.atkBase || Number(dst.atk) || 5;
+    const blockValue = isDodge ? 0 : (atkBase + 2);
+    const fullNegate = isDodge;
+    const nextDef = {
+      ...defRes,
+      rollResult: overRoll,
+      fullNegate,
+      blockValue,
+      gainSpiritPts: 0,
+      summary: isDodge
+        ? `${dst.name} ${defRes.checkLabel || '闪避'}${tagText}成功（${overRoll.roll}/${overRoll.target}）→ 完全规避本次伤害（0 伤）！`
+        : `${dst.name} ${defRes.checkLabel || '招架反击'}${tagText}成功（${overRoll.roll}/${overRoll.target}）→ 格挡抵消 ${blockValue} 点伤害！`
+    };
+    return {
+      ok: true,
+      defRes: nextDef,
+      costType: ptType,
+      costAmount: chk.cost,
+      spDelta: 0,
+      gainSpiritDelta: -prevSpiritGain,
+      gainOriginiumDelta: -prevOrigGain
     };
   }
 
@@ -1313,9 +1980,18 @@
     getDistanceBand,
     getEffectiveRangeType,
     evaluateAttackRange,
+    formatRollGrade,
+    formatModCount,
     rollD100,
+    getUnitCheckOptions,
+    computeAttackAutoMod,
     resolveDefenseCheck,
+    resolveReactiveArtsDefense,
     resolveOperatorAttack,
+    getOriginiumOverrideCost,
+    canUsePointOverride,
+    applyRollOverrideToAttack,
+    applyRollOverrideToDefense,
     decideEnemyDefense,
     decideEnemyAction,
     createId,

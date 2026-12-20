@@ -389,10 +389,10 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
-  async function parseStarCharacterCard(zip, parser, sheetPath, cells, fileName) {
+  async function parseStarCharacterCard(zip, parser, sheetPath, cells, fileName, overrideAvatarDataUrl) {
     const realName = cellStr(cells, 'E4');
     const codeName = cellStr(cells, 'O4');
-    const fallbackFileName = (fileName || '未命名干员').replace(/\.(xlsm|xlsx|csv)$/i, '');
+    const fallbackFileName = (fileName || '未命名干员').replace(/\.(xlsm|xlsx|xls|csv)$/i, '');
     const name = codeName || realName || fallbackFileName;
 
     const race = cellStr(cells, 'O8');
@@ -477,6 +477,7 @@
       { nameCol: 'BV', valCol: 'CE' },
       { nameCol: 'CJ', valCol: 'CS' }
     ];
+    const allSkills = [];
     const notableSkills = [];
     const skillValueMap = {};
     for (let row = 39; row <= 63; row += 2) {
@@ -485,12 +486,14 @@
         if (!sName) continue;
         const sVal = cellNum(cells, `${sc.valCol}${row}`, 0);
         skillValueMap[sName] = sVal;
+        allSkills.push({ name: sName, val: sVal });
         const isDodgeDefault = sName === '闪避' && sVal <= Math.floor(mobility / 2);
         if (sVal > 15 && !isDodgeDefault) {
           notableSkills.push({ name: sName, val: sVal });
         }
       }
     }
+    allSkills.sort((a, b) => b.val - a.val);
     notableSkills.sort((a, b) => b.val - a.val);
 
     // 源石技艺三词条
@@ -526,30 +529,42 @@
     const weaponName = cellStr(cells, 'DX6');
     const weaponType = cellStr(cells, 'EE6');
 
-    // 根据专精技能、武器类型与源石适应性，智能推荐攻击范围 (V2.0 5档标准)
+    // 根据专精技能、武器类型、防具持盾与源石适应性，智能推荐攻击范围 (V2.0 5档标准)
     let range = 1.5;
     let rangeType = 'melee';
     const shootVal = skillValueMap['战术射击'] || 15;
     const throwVal = skillValueMap['投掷'] || 15;
-    const meleeMax = Math.max(skillValueMap['剑术'] || 15, skillValueMap['刀术'] || 15, skillValueMap['拳法'] || 15);
+    const actualMeleeSkill = Math.max(skillValueMap['剑术'] || 15, skillValueMap['刀术'] || 15, skillValueMap['拳法'] || 15);
+    const meleeMax = Math.max(actualMeleeSkill, parry);
+    const hasShield = /盾/.test(armorType || '');
     const hasCombatArts = Boolean(artsObj.name || artsObj.effect) && arts >= 50;
 
-    if (/狙|长铳|步枪|重火/i.test(weaponType) || shootVal >= 55) {
+    if (/狙|长铳|步枪|重火/i.test(weaponType)) {
       range = 10; rangeType = 'ranged';
-    } else if (/铳|弓|弩|法杖|施术/i.test(weaponType) || (hasCombatArts && artsAtk >= atk)) {
-      range = 6; rangeType = 'ranged';
-    } else if (/手枪|霰弹|投掷/i.test(weaponType) || throwVal >= 45) {
-      range = 4; rangeType = 'ranged';
     } else if (/长柄|枪|戟|鞭/i.test(weaponType)) {
       range = 2; rangeType = 'melee';
-    } else if (meleeMax >= 40) {
+    } else if (/铳|弓|弩|法杖|施术/i.test(weaponType)) {
+      range = 6; rangeType = 'ranged';
+    } else if (/手枪|霰弹|投掷/i.test(weaponType)) {
+      range = 4; rangeType = 'ranged';
+    } else if ((actualMeleeSkill >= shootVal && actualMeleeSkill >= 40) || (hasShield && meleeMax >= shootVal && shootVal < 70)) {
       range = 1.5; rangeType = 'melee';
-    } else if (arts >= 60) {
+    } else if (shootVal >= 60 && shootVal > actualMeleeSkill) {
+      range = 10; rangeType = 'ranged';
+    } else if ((hasCombatArts && artsAtk > atk && !hasShield) || (hasCombatArts && artsAtk >= atk && actualMeleeSkill < 45 && shootVal < 45)) {
+      range = 6; rangeType = 'ranged';
+    } else if (throwVal >= 50) {
+      range = 4; rangeType = 'ranged';
+    } else if (shootVal >= 45) {
+      range = 6; rangeType = 'ranged';
+    } else if (meleeMax >= 35) {
+      range = 1.5; rangeType = 'melee';
+    } else if (arts >= 65 && artsAtk >= atk) {
       range = 6; rangeType = 'ranged';
     }
 
-    // 提取嵌入的干员头像
-    const extractedAvatar = await extractCharacterAvatar(zip, parser, sheetPath, cells);
+    // 提取嵌入的干员头像（支持 OOXML 与 OLE2 BIFF8 直接传入）
+    const extractedAvatar = overrideAvatarDataUrl || (zip ? await extractCharacterAvatar(zip, parser, sheetPath, cells) : null);
     const avatar = extractedAvatar || global.PRTSRules.DEFAULT_AVATARS[faction][0];
 
     // 整理丰富但干净的档案备注（保留人物卡里的姓名、玩家、专精技能、武器、魅力细分、背景档案）
@@ -603,6 +618,7 @@
       arts: artsObj,
       skills,
       notableSkills: notableSkills.slice(0, 12),
+      allSkills,
       notes: noteLines.join('\n')
     };
   }
@@ -870,15 +886,514 @@
     };
   }
 
+  // ======================== 纯 JS OLE2 / BIFF8 (.xls) 解析与立绘提取 ========================
+  function readOle2WorkbookStream(buf) {
+    const bytes = new Uint8Array(buf);
+    if (bytes.length < 512) throw new Error('无效的 .xls 文件（文件过小）');
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (dv.getUint32(0, false) !== 0xD0CF11E0 || dv.getUint32(4, false) !== 0xA1B11AE1) {
+      throw new Error('并非有效的 OLE2 复合文档 (.xls)');
+    }
+
+    const secSize = 1 << (dv.getUint16(0x1E, true) || 9);
+    const miniSecSize = 1 << (dv.getUint16(0x20, true) || 6);
+    const numFatSecs = dv.getInt32(0x2C, true);
+    const firstDirSec = dv.getUint32(0x30, true);
+    const miniCutoff = dv.getUint32(0x38, true) || 4096;
+    const firstMiniFatSec = dv.getUint32(0x3C, true);
+    const firstDifatSec = dv.getUint32(0x44, true);
+    const numDifatSecs = dv.getUint32(0x48, true);
+
+    const secOffset = (secId) => (secId + 1) * secSize;
+
+    const fatSecs = [];
+    for (let i = 0; i < 109 && fatSecs.length < numFatSecs; i++) {
+      const s = dv.getUint32(0x4C + i * 4, true);
+      if (s < 0xFFFFFFFC) fatSecs.push(s);
+    }
+    let difatSec = firstDifatSec;
+    for (let d = 0; d < numDifatSecs && difatSec < 0xFFFFFFFC && fatSecs.length < numFatSecs; d++) {
+      const off = secOffset(difatSec);
+      const perSec = Math.floor(secSize / 4) - 1;
+      for (let i = 0; i < perSec && fatSecs.length < numFatSecs; i++) {
+        const s = dv.getUint32(off + i * 4, true);
+        if (s < 0xFFFFFFFC) fatSecs.push(s);
+      }
+      difatSec = dv.getUint32(off + perSec * 4, true);
+    }
+
+    const fat = [];
+    const perFat = Math.floor(secSize / 4);
+    for (const fs of fatSecs) {
+      const off = secOffset(fs);
+      if (off + secSize > bytes.length) continue;
+      for (let i = 0; i < perFat; i++) {
+        fat.push(dv.getUint32(off + i * 4, true));
+      }
+    }
+
+    const readChain = (startSec, maxLen) => {
+      const chunks = [];
+      let total = 0;
+      let cur = startSec;
+      const limit = Math.max(fat.length + 2, 4096);
+      let steps = 0;
+      while (cur < 0xFFFFFFFC && steps++ < limit) {
+        const off = secOffset(cur);
+        if (off < 512 || off >= bytes.length) break;
+        const end = Math.min(off + secSize, bytes.length);
+        chunks.push(bytes.subarray(off, end));
+        total += (end - off);
+        if (maxLen && total >= maxLen) break;
+        cur = fat[cur] ?? 0xFFFFFFFE;
+      }
+      const targetLen = maxLen ? Math.min(total, maxLen) : total;
+      const out = new Uint8Array(targetLen);
+      let ptr = 0;
+      for (const c of chunks) {
+        const take = Math.min(c.length, targetLen - ptr);
+        if (take <= 0) break;
+        out.set(c.subarray(0, take), ptr);
+        ptr += take;
+      }
+      return out;
+    };
+
+    const dirBytes = readChain(firstDirSec, 0);
+    const dirDv = new DataView(dirBytes.buffer, dirBytes.byteOffset, dirBytes.byteLength);
+    let rootEntry = null;
+    let wbEntry = null;
+
+    for (let off = 0; off + 128 <= dirBytes.length; off += 128) {
+      const objType = dirBytes[off + 0x42];
+      if (objType !== 5 && objType !== 2) continue;
+      const nameLen = dirDv.getUint16(off + 0x40, true);
+      const rawChars = dirBytes.subarray(off, off + Math.max(0, Math.min(64, nameLen - 2)));
+      const entryName = new TextDecoder('utf-16le').decode(rawChars);
+      const startSec = dirDv.getUint32(off + 0x74, true);
+      const size = dirDv.getUint32(off + 0x78, true);
+      if (objType === 5 && !rootEntry) {
+        rootEntry = { startSec, size };
+      } else if (objType === 2 && /^(workbook|book)$/i.test(entryName)) {
+        wbEntry = { startSec, size };
+      }
+    }
+
+    if (!wbEntry) throw new Error('未能从 .xls 中定位 Workbook 工作簿数据流');
+    if (wbEntry.size >= miniCutoff || !rootEntry || firstMiniFatSec >= 0xFFFFFFFC) {
+      return readChain(wbEntry.startSec, wbEntry.size);
+    }
+
+    const miniStream = readChain(rootEntry.startSec, rootEntry.size);
+    const miniFatBytes = readChain(firstMiniFatSec, 0);
+    const mfDv = new DataView(miniFatBytes.buffer, miniFatBytes.byteOffset, miniFatBytes.byteLength);
+    const miniFat = [];
+    for (let i = 0; i + 4 <= miniFatBytes.length; i += 4) miniFat.push(mfDv.getUint32(i, true));
+
+    const out = new Uint8Array(wbEntry.size);
+    let ptr = 0;
+    let cur = wbEntry.startSec;
+    let steps = 0;
+    while (cur < 0xFFFFFFFC && ptr < wbEntry.size && steps++ < 65536) {
+      const off = cur * miniSecSize;
+      const take = Math.min(miniSecSize, wbEntry.size - ptr, Math.max(0, miniStream.length - off));
+      if (take <= 0) break;
+      out.set(miniStream.subarray(off, off + take), ptr);
+      ptr += take;
+      cur = miniFat[cur] ?? 0xFFFFFFFE;
+    }
+    return out;
+  }
+
+  function decodeBiffShortStr(bytes, offset, cchLenBytes) {
+    const cch = cchLenBytes === 1 ? bytes[offset] : (bytes[offset] | (bytes[offset + 1] << 8));
+    const flags = bytes[offset + cchLenBytes];
+    const isUtf16 = (flags & 0x01) !== 0;
+    const strStart = offset + cchLenBytes + 1;
+    if (cch <= 0 || strStart >= bytes.length) return '';
+    if (isUtf16) {
+      const byteLen = Math.min(cch * 2, bytes.length - strStart);
+      return new TextDecoder('utf-16le').decode(bytes.subarray(strStart, strStart + byteLen));
+    }
+    const byteLen = Math.min(cch, bytes.length - strStart);
+    let s = '';
+    for (let i = 0; i < byteLen; i++) s += String.fromCharCode(bytes[strStart + i]);
+    return s;
+  }
+
+  function decodeBiffSst(chunks) {
+    if (!chunks || chunks.length === 0) return [];
+    let cIdx = 0;
+    let pos = 8; // skip totalStrings(4) + uniqueStrings(4)
+    const ensure = () => {
+      while (cIdx < chunks.length && pos >= chunks[cIdx].length) {
+        cIdx++;
+        pos = 0;
+      }
+      return cIdx < chunks.length;
+    };
+    const readU8 = () => {
+      if (!ensure()) return 0;
+      return chunks[cIdx][pos++];
+    };
+    const readU16 = () => {
+      const b0 = readU8();
+      const b1 = readU8();
+      return b0 | (b1 << 8);
+    };
+    const readU32 = () => {
+      const w0 = readU16();
+      const w1 = readU16();
+      return (w0 | (w1 << 16)) >>> 0;
+    };
+    const skipRaw = (n) => {
+      let rem = n;
+      while (rem > 0 && ensure()) {
+        const avail = chunks[cIdx].length - pos;
+        const step = Math.min(rem, avail);
+        pos += step;
+        rem -= step;
+      }
+    };
+    const readChars = (cch, initUtf16) => {
+      let isUtf16 = initUtf16;
+      let rem = cch;
+      let out = '';
+      while (rem > 0) {
+        if (!ensure()) break;
+        if (pos === 0 && cIdx > 0 && out.length > 0) {
+          // BIFF8 在 CONTINUE 边界若处于字符串字符途中，首字节为新片段编码标志
+          isUtf16 = (chunks[cIdx][pos++] & 0x01) !== 0;
+          if (!ensure()) break;
+        }
+        const availBytes = chunks[cIdx].length - pos;
+        const charsHere = Math.min(rem, isUtf16 ? Math.floor(availBytes / 2) : availBytes);
+        if (charsHere <= 0) {
+          cIdx++;
+          pos = 0;
+          continue;
+        }
+        if (isUtf16) {
+          const byteLen = charsHere * 2;
+          out += new TextDecoder('utf-16le').decode(chunks[cIdx].subarray(pos, pos + byteLen));
+          pos += byteLen;
+        } else {
+          for (let i = 0; i < charsHere; i++) out += String.fromCharCode(chunks[cIdx][pos++]);
+        }
+        rem -= charsHere;
+      }
+      return out;
+    };
+
+    const dv0 = new DataView(chunks[0].buffer, chunks[0].byteOffset, chunks[0].byteLength);
+    const uniqueCount = chunks[0].length >= 8 ? dv0.getUint32(4, true) : 0;
+    const strings = [];
+    for (let i = 0; i < uniqueCount; i++) {
+      if (!ensure()) break;
+      const cch = readU16();
+      const flags = readU8();
+      const isUtf16 = (flags & 0x01) !== 0;
+      const hasExt = (flags & 0x04) !== 0;
+      const hasRich = (flags & 0x08) !== 0;
+      const rt = hasRich ? readU16() : 0;
+      const sz = hasExt ? readU32() : 0;
+      const str = readChars(cch, isUtf16);
+      if (rt > 0 || sz > 0) skipRaw(rt * 4 + sz);
+      strings.push(str);
+    }
+    return strings;
+  }
+
+  function decodeBiffRk(rk) {
+    const div100 = (rk & 1) !== 0;
+    const isInt = (rk & 2) !== 0;
+    let val = 0;
+    if (isInt) {
+      val = (rk | 0) >> 2;
+    } else {
+      const ab = new ArrayBuffer(8);
+      const dv = new DataView(ab);
+      dv.setUint32(0, 0, true);
+      dv.setUint32(4, rk & 0xFFFFFFFC, true);
+      val = dv.getFloat64(0, true);
+    }
+    if (div100) val /= 100;
+    return Number.isInteger(val) ? val : Math.round(val * 1e6) / 1e6;
+  }
+
+  async function extractBiffPortrait(drawingBytes) {
+    if (!drawingBytes || drawingBytes.length < 256) return null;
+    try {
+      const candidates = [];
+      // 1) 优先按 Escher BLIP 结构查找内嵌 PNG(0xF01E) / JPEG(0xF01D)
+      for (let i = 0; i + 8 < drawingBytes.length; i++) {
+        const verInst = drawingBytes[i] | (drawingBytes[i + 1] << 8);
+        const recType = drawingBytes[i + 2] | (drawingBytes[i + 3] << 8);
+        const recLen = (drawingBytes[i + 4] | (drawingBytes[i + 5] << 8) | (drawingBytes[i + 6] << 16) | (drawingBytes[i + 7] << 24)) >>> 0;
+        if ((recType === 0xF01E || recType === 0xF01D) && (verInst & 0x0F) === 0 && recLen > 4096 && i + 8 + recLen <= drawingBytes.length) {
+          const inst = verInst >> 4;
+          const isPng = recType === 0xF01E;
+          const hasUid2 = isPng ? (inst === 0x6E1) : (inst === 0x46B);
+          const hdrSkip = 16 + (hasUid2 ? 16 : 0) + 1;
+          const imgStart = i + 8 + hdrSkip;
+          const imgEnd = i + 8 + recLen;
+          if (imgStart < imgEnd) {
+            const slice = drawingBytes.subarray(imgStart, imgEnd);
+            candidates.push({ bytes: slice, ext: isPng ? 'png' : 'jpg' });
+          }
+        }
+      }
+
+      // 2) 兜底直接扫描嵌入流中的 PNG 头与 IEND 尾（跳过小图标宏按钮）
+      if (candidates.length === 0) {
+        for (let i = 0; i + 32 < drawingBytes.length; i++) {
+          if (drawingBytes[i] === 0x89 && drawingBytes[i + 1] === 0x50 && drawingBytes[i + 2] === 0x4E && drawingBytes[i + 3] === 0x47 &&
+              drawingBytes[i + 4] === 0x0D && drawingBytes[i + 5] === 0x0A && drawingBytes[i + 6] === 0x1A && drawingBytes[i + 7] === 0x0A) {
+            for (let j = i + 16; j + 8 <= drawingBytes.length; j++) {
+              if (drawingBytes[j] === 0x49 && drawingBytes[j + 1] === 0x45 && drawingBytes[j + 2] === 0x4E && drawingBytes[j + 3] === 0x44 &&
+                  drawingBytes[j + 4] === 0xAE && drawingBytes[j + 5] === 0x42 && drawingBytes[j + 6] === 0x60 && drawingBytes[j + 7] === 0x82) {
+                const len = (j + 8) - i;
+                if (len > 4096) candidates.push({ bytes: drawingBytes.subarray(i, j + 8), ext: 'png' });
+                i = j + 7;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => b.bytes.length - a.bytes.length);
+        const best = candidates[0];
+        return await shrinkAvatarDataUrl(bytesToDataUrl(best.bytes, best.ext), 256);
+      }
+    } catch (err) {
+      console.warn('BIFF8 portrait extraction skipped:', err);
+    }
+    return null;
+  }
+
+  function parseBiffWorksheetCells(wbBytes, bofOffset, sst) {
+    const dv = new DataView(wbBytes.buffer, wbBytes.byteOffset, wbBytes.byteLength);
+    const cells = new Map();
+    const rowCols = [];
+    let maxRow = -1;
+    let maxCol = -1;
+    let bofDepth = 0;
+    let pendingFormula = null;
+
+    const putVal = (row, col, rawVal) => {
+      const text = rawVal === undefined || rawVal === null ? '' : String(rawVal).trim();
+      if (!text) return;
+      const colName = indexToColLetters(col);
+      const ref = `${colName}${row + 1}`;
+      cells.set(ref, { v: text, t: typeof rawVal === 'number' ? 'n' : 's', row, col });
+      if (!rowCols[row]) rowCols[row] = [];
+      rowCols[row][col] = text;
+      if (row > maxRow) maxRow = row;
+      if (col > maxCol) maxCol = col;
+    };
+
+    let pos = bofOffset;
+    while (pos + 4 <= wbBytes.length) {
+      const recType = dv.getUint16(pos, true);
+      const recLen = dv.getUint16(pos + 2, true);
+      const bodyStart = pos + 4;
+      const bodyEnd = Math.min(wbBytes.length, bodyStart + recLen);
+
+      if (recType === 0x0809) {
+        bofDepth++;
+      } else if (recType === 0x000A) {
+        bofDepth--;
+        if (bofDepth <= 0) break;
+      } else if (bofDepth === 1) {
+        if (recType === 0x00FD && recLen >= 10) {
+          // LABELSST
+          const row = dv.getUint16(bodyStart, true);
+          const col = dv.getUint16(bodyStart + 2, true);
+          const sstIdx = dv.getUint32(bodyStart + 6, true);
+          putVal(row, col, sst[sstIdx] ?? '');
+          pendingFormula = null;
+        } else if (recType === 0x0204 && recLen >= 9) {
+          // LABEL
+          const row = dv.getUint16(bodyStart, true);
+          const col = dv.getUint16(bodyStart + 2, true);
+          putVal(row, col, decodeBiffShortStr(wbBytes, bodyStart + 6, 2));
+          pendingFormula = null;
+        } else if (recType === 0x0203 && recLen >= 14) {
+          // NUMBER
+          const row = dv.getUint16(bodyStart, true);
+          const col = dv.getUint16(bodyStart + 2, true);
+          const v = dv.getFloat64(bodyStart + 6, true);
+          putVal(row, col, Number.isInteger(v) ? v : Math.round(v * 1e6) / 1e6);
+          pendingFormula = null;
+        } else if (recType === 0x027E && recLen >= 10) {
+          // RK
+          const row = dv.getUint16(bodyStart, true);
+          const col = dv.getUint16(bodyStart + 2, true);
+          putVal(row, col, decodeBiffRk(dv.getUint32(bodyStart + 6, true)));
+          pendingFormula = null;
+        } else if (recType === 0x00BD && recLen >= 10) {
+          // MULRK
+          const row = dv.getUint16(bodyStart, true);
+          const colFirst = dv.getUint16(bodyStart + 2, true);
+          let curCol = colFirst;
+          for (let off = bodyStart + 4; off + 6 <= bodyEnd - 2; off += 6) {
+            putVal(row, curCol++, decodeBiffRk(dv.getUint32(off + 2, true)));
+          }
+          pendingFormula = null;
+        } else if (recType === 0x0205 && recLen >= 8) {
+          // BOOLERR
+          const row = dv.getUint16(bodyStart, true);
+          const col = dv.getUint16(bodyStart + 2, true);
+          if (wbBytes[bodyStart + 7] === 0) {
+            putVal(row, col, wbBytes[bodyStart + 6] ? 'TRUE' : 'FALSE');
+          }
+          pendingFormula = null;
+        } else if (recType === 0x0006 && recLen >= 14) {
+          // FORMULA
+          const row = dv.getUint16(bodyStart, true);
+          const col = dv.getUint16(bodyStart + 2, true);
+          const flagWord = dv.getUint16(bodyStart + 12, true);
+          if (flagWord !== 0xFFFF) {
+            const v = dv.getFloat64(bodyStart + 6, true);
+            putVal(row, col, Number.isInteger(v) ? v : Math.round(v * 1e6) / 1e6);
+            pendingFormula = null;
+          } else {
+            const fKind = wbBytes[bodyStart + 6];
+            if (fKind === 0x00) {
+              pendingFormula = { row, col };
+            } else if (fKind === 0x01) {
+              putVal(row, col, wbBytes[bodyStart + 8] ? 'TRUE' : 'FALSE');
+              pendingFormula = null;
+            } else {
+              pendingFormula = null;
+            }
+          }
+        } else if (recType === 0x0207 && pendingFormula && recLen >= 3) {
+          // STRING (cached result of previous formula)
+          putVal(pendingFormula.row, pendingFormula.col, decodeBiffShortStr(wbBytes, bodyStart, 2));
+          pendingFormula = null;
+        } else if (recType !== 0x04BC && recType !== 0x0221) {
+          pendingFormula = null;
+        }
+      }
+
+      pos = bodyStart + recLen;
+    }
+
+    const matrix = [];
+    for (let r = 0; r <= maxRow; r++) {
+      const src = rowCols[r];
+      if (!src) continue;
+      const arr = [];
+      for (let c = 0; c <= maxCol; c++) arr.push(src[c] || '');
+      if (arr.some((x) => x.length > 0)) matrix.push(arr);
+    }
+    return { cells, matrix };
+  }
+
+  async function parseBiffXlsWorkbook(file, buf) {
+    const wbBytes = readOle2WorkbookStream(buf);
+    const dv = new DataView(wbBytes.buffer, wbBytes.byteOffset, wbBytes.byteLength);
+
+    const sstChunks = [];
+    const drawingChunks = [];
+    const boundSheets = [];
+    let pos = 0;
+    let inGlobals = false;
+    let lastMainRec = 0;
+
+    while (pos + 4 <= wbBytes.length) {
+      const recType = dv.getUint16(pos, true);
+      const recLen = dv.getUint16(pos + 2, true);
+      const bodyStart = pos + 4;
+      const bodyEnd = Math.min(wbBytes.length, bodyStart + recLen);
+
+      if (recType === 0x0809 && !inGlobals) {
+        inGlobals = true;
+      } else if (recType === 0x000A && inGlobals) {
+        break;
+      } else if (inGlobals) {
+        if (recType === 0x00FC) {
+          sstChunks.push(wbBytes.subarray(bodyStart, bodyEnd));
+          lastMainRec = 0x00FC;
+        } else if (recType === 0x00EB) {
+          drawingChunks.push(wbBytes.subarray(bodyStart, bodyEnd));
+          lastMainRec = 0x00EB;
+        } else if (recType === 0x003C) {
+          if (lastMainRec === 0x00FC) sstChunks.push(wbBytes.subarray(bodyStart, bodyEnd));
+          else if (lastMainRec === 0x00EB) drawingChunks.push(wbBytes.subarray(bodyStart, bodyEnd));
+        } else {
+          lastMainRec = recType;
+          if (recType === 0x0085 && recLen >= 8) {
+            const bofOff = dv.getUint32(bodyStart, true);
+            const dt = wbBytes[bodyStart + 5];
+            const shName = decodeBiffShortStr(wbBytes, bodyStart + 6, 1);
+            if (dt === 0) boundSheets.push({ name: shName, bofOffset: bofOff });
+          }
+        }
+      }
+
+      pos = bodyStart + recLen;
+    }
+
+    const sst = decodeBiffSst(sstChunks);
+    let totalDrawLen = 0;
+    drawingChunks.forEach((c) => { totalDrawLen += c.length; });
+    const drawingBytes = new Uint8Array(totalDrawLen);
+    let dPtr = 0;
+    drawingChunks.forEach((c) => { drawingBytes.set(c, dPtr); dPtr += c.length; });
+
+    const starSheet = boundSheets.find((s) => s.name.includes('人物卡')) || boundSheets[0];
+    if (starSheet) {
+      const parsed = parseBiffWorksheetCells(wbBytes, starSheet.bofOffset, sst);
+      if (isStarCardSheet(parsed.cells)) {
+        const avatarData = await extractBiffPortrait(drawingBytes);
+        const entry = await parseStarCharacterCard(null, null, null, parsed.cells, file.name, avatarData);
+        return [entry];
+      }
+    }
+
+    const allRowObjects = [];
+    for (const bs of boundSheets) {
+      const { matrix } = parseBiffWorksheetCells(wbBytes, bs.bofOffset, sst);
+      if (matrix.length >= 2) {
+        const headers = matrix[0];
+        for (let i = 1; i < matrix.length; i++) {
+          const obj = {};
+          for (let h = 0; h < headers.length; h++) {
+            const key = (headers[h] || '').trim();
+            if (key) obj[key] = (matrix[i][h] || '').trim();
+          }
+          allRowObjects.push(obj);
+        }
+      }
+    }
+
+    const entries = [];
+    allRowObjects.forEach((row, idx) => {
+      const item = rowToRosterEntry(row, idx);
+      if (item) entries.push(item);
+    });
+    return entries;
+  }
+
   async function importFileToRoster(file) {
     const lower = (file.name || '').toLowerCase();
-    if (lower.endsWith('.xlsm') || lower.endsWith('.xlsx')) {
-      return await parseExcelWorkbook(file);
-    }
     if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
       return await parseCsvFile(file);
     }
-    throw new Error('请上传 .xlsm、.xlsx 或 .csv 格式的 Excel 文件');
+    const buf = await file.arrayBuffer();
+    const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    const isOle2 = head.length === 4 && head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11 && head[3] === 0xE0;
+    if (isOle2 || lower.endsWith('.xls')) {
+      return await parseBiffXlsWorkbook(file, buf);
+    }
+    if (lower.endsWith('.xlsm') || lower.endsWith('.xlsx')) {
+      return await parseExcelWorkbook(file);
+    }
+    throw new Error('请上传 .xlsm、.xlsx、.xls 或 .csv 格式的 Excel 文件');
   }
 
   async function importFilesToRoster(fileList) {

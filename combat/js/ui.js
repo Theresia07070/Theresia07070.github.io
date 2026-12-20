@@ -29,6 +29,12 @@
       this.defPopState = null; // { src, dst, anchor, pinned }
       this.pointerOverDefPop = false;
       this.pendingAIAttack = null; // { enemyId, targetId, attackResult }
+      this.pendingAttackResult = null;
+      this.pendingDefMeta = null;
+      this.popModDelta = 0;
+      this.popAutoMod = 0;
+      this.popUserPickedCheck = false;
+      this.popCheckOptions = [];
 
       this._bindFileManagerUI();
       this._bindInitiativeScroll();
@@ -432,11 +438,14 @@
       const isFriendlySupport = isOperatorAct && dst.faction === 'player';
 
       if (!sameTarget) {
+        this.popModDelta = 0;
+        this.popAutoMod = 0;
+        this.popUserPickedCheck = false;
+
         pop.classList.toggle('operator-mode', isOperatorAct);
         $('def-pane-operator').classList.toggle('hidden', !isOperatorAct);
         $('def-pane-defense').classList.toggle('hidden', isOperatorAct);
 
-        // 射程/距离校验提醒
         const distCells = Math.hypot(dst.x - src.x, dst.y - src.y);
         const rEval = global.PRTSRules.evaluateAttackRange(src, distCells);
         const warnEl = $('def-pop-range-warn');
@@ -448,8 +457,15 @@
           warnEl.textContent = `${rEval.label}：${rEval.detail}`;
         }
 
+        const actingUnit = isOperatorAct ? src : dst;
+        this._renderPopResourceStrip(actingUnit);
+        this._populatePopCheckControl(actingUnit, isOperatorAct ? 'basic' : 'parry', '');
+
         if (isOperatorAct) {
-          // ---- 模式 B：操控干员指向敌人/友方 -> 选源石技艺 / 专精战技 / 常规攻击 ----
+          const autoInfo = global.PRTSRules.computeAttackAutoMod(src, dst, distCells, 'basic', this.app.state);
+          this.popAutoMod = autoInfo.autoMod || 0;
+          this._refreshPopModUI(autoInfo.modNotes);
+
           $('def-pop-tag').textContent = isFriendlySupport ? '友方支援' : '干员进攻';
           $('def-pop-target').textContent = `${src.name} → ${dst.name}`;
 
@@ -464,8 +480,9 @@
 
           if (hasArts) {
             const artsLabel = (src.arts && src.arts.name) ? src.arts.name.slice(0, 6) : '源石技艺';
+            const artsStat = Math.max(10, Number(src.baseStats?.arts) || ((Number(src.artsAtk) || 6) * 10));
             $('op-arts-name').textContent = artsLabel;
-            $('op-arts-sub').textContent = `2AP·2SP (余${curSp})`;
+            $('op-arts-sub').textContent = `2AP·2SP · 适应${artsStat} (余${curSp})`;
             $('btn-op-arts-basic').disabled = curSp < 2;
             $('btn-op-arts-full').disabled = curSp < 4;
           }
@@ -490,13 +507,37 @@
               skListEl.appendChild(btn);
             });
           }
+          this._syncPopCheckLabels();
         } else {
-          // ---- 模式 A：操控敌人指向干员 -> 干员头像旁大字自主选择招架反击 / 闪避 ----
-          $('def-pop-tag').textContent = '干员受击应对';
+          // ---- 模式 A：操控敌人指向干员 -> 干员头像旁大字自主选择招架反击 / 闪避 / 受击源石技艺 ----
+          const defAuto = (dst.statuses || []).includes('suppressed') ? -1 : 0;
+          this.popAutoMod = defAuto;
+          this._refreshPopModUI(defAuto < 0 ? ['受击者压制(惩罚骰)'] : []);
+
+          $('def-pop-tag').textContent = dst.faction === 'player' ? '干员受击应对' : '目标受击应对';
           $('def-pop-target').textContent = dst.name;
-          $('def-parry-val').textContent = `技能 ${dst.parry ?? 15}`;
-          $('def-dodge-val').textContent = `闪避 ${dst.dodge ?? 25}`;
           $('btn-def-ai').classList.toggle('hidden', dst.faction !== 'enemy');
+
+          const artsObj = dst.arts || {};
+          const artsTxt = `${artsObj.name || ''} ${artsObj.premise || ''} ${artsObj.effect || ''} ${artsObj.overload || ''}`;
+          const hasReactiveArts = ((Number(dst.maxSp) || 0) > 0 || Boolean(artsObj.name || artsObj.effect)) &&
+            Boolean(artsObj.name || artsObj.effect) &&
+            /(受击|受到攻击|来袭|被.*击|接触到攻击|防御|招架|格挡|闪避|反击|护盾|屏障|抵挡|反震|弹反)/.test(artsTxt);
+          const raBox = $('def-reactive-arts-box');
+          raBox.classList.toggle('hidden', !hasReactiveArts);
+          if (hasReactiveArts) {
+            const curSp = Number(dst.sp) || 0;
+            const artsStat = Math.max(10, Number(dst.baseStats?.arts) || ((Number(dst.artsAtk) || 6) * 10));
+            $('def-ra-name').textContent = artsObj.name || '受击源石技艺';
+            const snippet = [artsObj.premise ? `前提:${artsObj.premise}` : '', artsObj.effect || ''].filter(Boolean).join(' ｜ ');
+            $('def-ra-desc').textContent = snippet;
+            $('def-ra-basic-sub').textContent = `2 SP · 适应${artsStat} (余${curSp})`;
+            $('def-ra-full-sub').textContent = `4 SP · 强化 (余${curSp})`;
+            $('btn-def-arts-basic').disabled = curSp < 2;
+            $('btn-def-arts-full').disabled = curSp < 4;
+            $('chk-def-arts-parry').checked = /招架|格挡|防御判定|优势/.test(`${artsObj.effect || ''} ${artsObj.premise || ''}`);
+          }
+          this._syncPopCheckLabels();
         }
 
         pop.classList.remove('hidden');
@@ -505,9 +546,112 @@
       this._placeDefensePopover(pop, anchor, isOperatorAct);
     }
 
+    _renderPopResourceStrip(unit) {
+      const strip = $('pop-res-strip');
+      if (!strip || !unit) return;
+      const luck = Number(unit.luck) || 0;
+      const spirit = Number(unit.spiritPts) || 0;
+      const orig = Number(unit.originiumPts) || 0;
+      const sp = Number(unit.sp) || 0;
+      const maxSp = Number(unit.maxSp) || 0;
+      const pills = [
+        `<span class="pop-res-pill spirit" title="战斗/格挡失败+1；每3点可改判常规/战技/防御失败">战意 ${spirit}</span>`,
+        `<span class="pop-res-pill orig" title="施法失败+1；每3点(巨兽2点)可改判源石技艺失败词条">源能 ${orig}</span>`,
+        `<span class="pop-res-pill luck" title="1:1补差挽救1~8点内的非大失败检定">幸运 ${luck}</span>`
+      ];
+      if (maxSp > 0) {
+        pills.unshift(`<span class="pop-res-pill">技力 ${sp}/${maxSp}</span>`);
+      }
+      strip.innerHTML = pills.join('');
+      strip.classList.remove('hidden');
+    }
+
+    _populatePopCheckControl(unit, modeHint, hintText) {
+      const sel = $('pop-check-select');
+      const customInp = $('pop-check-custom');
+      const { options, defaultId } = global.PRTSRules.getUnitCheckOptions(unit, modeHint, hintText);
+      this.popCheckOptions = options;
+      sel.innerHTML = '';
+
+      const skGroup = document.createElement('optgroup');
+      skGroup.label = '技能检定';
+      const attrGroup = document.createElement('optgroup');
+      attrGroup.label = '属性检定';
+
+      options.forEach((opt) => {
+        const op = document.createElement('option');
+        op.value = opt.id;
+        op.textContent = `${opt.label} (${opt.val})`;
+        if (opt.group === '技能') skGroup.appendChild(op);
+        else attrGroup.appendChild(op);
+      });
+      if (skGroup.children.length > 0) sel.appendChild(skGroup);
+      if (attrGroup.children.length > 0) sel.appendChild(attrGroup);
+
+      const customOpt = document.createElement('option');
+      customOpt.value = 'custom';
+      customOpt.textContent = '自定义数值...';
+      sel.appendChild(customOpt);
+
+      if (defaultId && options.some((o) => o.id === defaultId)) {
+        sel.value = defaultId;
+      } else if (options.length > 0) {
+        sel.value = options[0].id;
+      }
+      const picked = options.find((o) => o.id === sel.value);
+      if (picked) customInp.value = picked.val;
+      customInp.classList.add('hidden');
+    }
+
+    _readSelectedPopCheck() {
+      const sel = $('pop-check-select');
+      const customInp = $('pop-check-custom');
+      if (!sel) return { id: '', label: '物理强度', val: 60, isCustom: false };
+      if (sel.value === 'custom') {
+        const v = Math.max(1, Math.min(100, Math.round(Number(customInp.value) || 50)));
+        return { id: 'custom', label: `自定义(${v})`, val: v, isCustom: true };
+      }
+      const found = (this.popCheckOptions || []).find((o) => o.id === sel.value);
+      return found ? { ...found, isCustom: false } : { id: '', label: '物理强度', val: 60, isCustom: false };
+    }
+
+    _syncPopCheckLabels() {
+      if (!this.defPopState) return;
+      const sel = this._readSelectedPopCheck();
+      if (this.defPopState.src.faction === 'player') {
+        $('op-basic-sub').textContent = `1 AP · ${sel.label} ${sel.val}`;
+      } else {
+        const dst = this.defPopState.dst;
+        $('def-parry-val').textContent = `${sel.label} ${sel.val}`;
+        const dodgeShow = sel.isCustom
+          ? `自定义 ${sel.val}`
+          : (sel.id === 'attr:mobility' ? `机动 ${sel.val}` : `闪避 ${dst.dodge ?? 25}`);
+        $('def-dodge-val').textContent = dodgeShow;
+      }
+    }
+
+    _refreshPopModUI(notes) {
+      const lbl = $('pop-mod-label');
+      if (!lbl) return;
+      const total = Math.max(-4, Math.min(4, (this.popAutoMod || 0) + (this.popModDelta || 0)));
+      const auto = this.popAutoMod || 0;
+      const delta = this.popModDelta || 0;
+      let txt = global.PRTSRules.formatModCount(total);
+      if (auto !== 0 && delta !== 0) {
+        txt = `${txt} (自${auto > 0 ? `+${auto}` : auto}/手${delta > 0 ? `+${delta}` : delta})`;
+      } else if (delta !== 0) {
+        txt = `${txt} (手动)`;
+      } else if (auto !== 0) {
+        txt = `${txt} (战场自动)`;
+      }
+      lbl.textContent = txt;
+      lbl.className = `pop-mod-label${total > 0 ? ' pos' : total < 0 ? ' neg' : ''}`;
+      lbl.title = Array.isArray(notes) && notes.length ? `自动修正：${notes.join('、')}` : '可用左右按钮自由增减奖励骰或惩罚骰';
+    }
+
     _placeDefensePopover(pop, anchor, isOperatorAct) {
-      const popW = isOperatorAct ? 312 : 248;
-      const popH = pop.offsetHeight || 220;
+      const popW = pop.offsetWidth || (isOperatorAct ? 326 : 292);
+      const popH = pop.offsetHeight || 260;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const pad = 12;
@@ -549,10 +693,29 @@
       if (!this.defPopState) return;
       const { src, dst } = this.defPopState;
       const distCells = Math.hypot(dst.x - src.x, dst.y - src.y);
+      const selectedCheck = this._readSelectedPopCheck();
+      const userModDelta = this.popModDelta || 0;
+      const userPickedCheck = this.popUserPickedCheck;
       this.hideDefensePopover();
 
+      const fullAction = { ...action, userModDelta };
+      if (action.type === 'basic') {
+        fullAction.checkVal = selectedCheck.val;
+        fullAction.checkLabel = selectedCheck.label;
+      } else if (action.type === 'skill') {
+        if (userPickedCheck) {
+          fullAction.checkVal = selectedCheck.val;
+          fullAction.checkLabel = selectedCheck.label;
+        }
+      } else if (action.type === 'arts_basic' || action.type === 'arts_full') {
+        if (userPickedCheck && (selectedCheck.isCustom || selectedCheck.id === 'attr:arts')) {
+          fullAction.checkVal = selectedCheck.val;
+          fullAction.checkLabel = selectedCheck.label;
+        }
+      }
+
       // 1) 执行干员 常规攻击 / 源石技艺 / 战技 判定
-      const atkRes = global.PRTSRules.resolveOperatorAttack(src, dst, action, this.app.state);
+      const atkRes = global.PRTSRules.resolveOperatorAttack(src, dst, fullAction, this.app.state);
 
       // 自动同步扣减 AP / SP 与失败积攒源能点/战意点
       src.ap = Math.max(0, (Number(src.ap) || 0) - (atkRes.apCost || 0));
@@ -624,25 +787,63 @@
       pop.addEventListener('mousedown', (e) => e.stopPropagation());
       pop.addEventListener('mousemove', (e) => e.stopPropagation());
 
-      // 模式 A：敌人指向干员 -> 干员自主选招架反击 / 闪避 / 硬吃
+      // 模式 A：敌人指向干员 -> 干员自主选招架反击 / 闪避 / 受击源石技艺 / 硬吃
       const triggerDefense = (mode) => {
         if (!this.defPopState) return;
         const { src, dst } = this.defPopState;
         const distCells = Math.hypot(dst.x - src.x, dst.y - src.y);
+        const modCount = Math.max(-4, Math.min(4, (this.popAutoMod || 0) + (this.popModDelta || 0)));
+        const selCheck = this._readSelectedPopCheck();
+        const linkParry = $('chk-def-arts-parry') ? $('chk-def-arts-parry').checked : true;
         this.hideDefensePopover();
 
+        const parryMeta = { parryTarget: selCheck.val, parryLabel: selCheck.label };
         let defRes = null;
-        if (mode === 'ai') defRes = global.PRTSRules.decideEnemyDefense(dst, distCells);
-        else defRes = global.PRTSRules.resolveDefenseCheck(dst, mode, distCells);
+        if (mode === 'ai') {
+          defRes = global.PRTSRules.decideEnemyDefense(dst, distCells);
+        } else if (mode === 'arts_basic' || mode === 'arts_full') {
+          const artsTarget = selCheck.isCustom ? selCheck.val : undefined;
+          defRes = global.PRTSRules.resolveReactiveArtsDefense(dst, mode, distCells, {
+            modCount,
+            artsCheckTarget: artsTarget,
+            linkParry,
+            parryTarget: selCheck.val,
+            parryLabel: selCheck.label
+          });
+        } else if (mode === 'dodge') {
+          const useCustomDodge = selCheck.isCustom || selCheck.id === 'attr:mobility' || selCheck.id === 'skill:闪避';
+          defRes = global.PRTSRules.resolveDefenseCheck(dst, 'dodge', distCells, {
+            modCount,
+            checkTarget: useCustomDodge ? selCheck.val : undefined,
+            checkLabel: useCustomDodge ? selCheck.label : '闪避'
+          });
+        } else if (mode === 'parry') {
+          defRes = global.PRTSRules.resolveDefenseCheck(dst, 'parry', distCells, {
+            modCount,
+            checkTarget: selCheck.val,
+            checkLabel: selCheck.label
+          });
+        } else {
+          defRes = global.PRTSRules.resolveDefenseCheck(dst, mode, distCells, { modCount });
+        }
+
+        if (defRes.spCost) dst.sp = Math.max(0, (Number(dst.sp) || 0) - defRes.spCost);
+        if (defRes.gainOriginiumPts) dst.originiumPts = (Number(dst.originiumPts) || 0) + defRes.gainOriginiumPts;
+        if (defRes.gainSpiritPts) dst.spiritPts = (Number(dst.spiritPts) || 0) + defRes.gainSpiritPts;
+        if (defRes.spCost || defRes.gainOriginiumPts || defRes.gainSpiritPts) {
+          this.app.markDirty();
+          this.renderInitiative();
+          this.syncInspectorValues();
+        }
 
         const g = this.app.state.gridSize;
         const wx = dst.x * g;
         const wy = dst.y * g - g * 0.45;
         if (defRes.fullNegate) {
-          this.app.canvas.addFloater(wx, wy, defRes.choice === 'dodge' ? '闪避成功!' : '完美全挡!', '#4ade80');
+          this.app.canvas.addFloater(wx, wy, defRes.choice === 'dodge' ? '闪避成功!' : (defRes.choice === 'reactive_arts' ? '术式防卫成功!' : '完美全挡!'), '#4ade80');
         } else if (defRes.blockValue > 0) {
           this.app.canvas.addFloater(wx, wy, `格挡 -${defRes.blockValue}`, '#ffd000');
-        } else if (defRes.rollResult) {
+        } else if (defRes.rollResult || (defRes.rolls && defRes.rolls.length > 0)) {
           this.app.canvas.addFloater(wx, wy, `${defRes.choiceLabel}失败`, '#f87171');
         }
 
@@ -653,11 +854,37 @@
           aiAtk = this.pendingAIAttack.attackResult;
         }
         this.pendingAIAttack = null;
+        this.pendingDefMeta = parryMeta;
         this.openDamageModal(src, dst, defRes, aiAtk, aiAtk ? aiAtk.dmgMode : null);
       };
 
+      $('pop-check-select').addEventListener('change', () => {
+        this.popUserPickedCheck = true;
+        const isCustom = $('pop-check-select').value === 'custom';
+        $('pop-check-custom').classList.toggle('hidden', !isCustom);
+        if (isCustom) {
+          $('pop-check-custom').focus();
+          $('pop-check-custom').select();
+        }
+        this._syncPopCheckLabels();
+      });
+      $('pop-check-custom').addEventListener('input', () => {
+        this.popUserPickedCheck = true;
+        this._syncPopCheckLabels();
+      });
+      $('btn-pop-mod-minus').addEventListener('click', () => {
+        this.popModDelta = Math.max(-4, (this.popModDelta || 0) - 1);
+        this._refreshPopModUI();
+      });
+      $('btn-pop-mod-plus').addEventListener('click', () => {
+        this.popModDelta = Math.min(4, (this.popModDelta || 0) + 1);
+        this._refreshPopModUI();
+      });
+
       $('btn-def-parry').addEventListener('click', () => triggerDefense('parry'));
       $('btn-def-dodge').addEventListener('click', () => triggerDefense('dodge'));
+      $('btn-def-arts-basic').addEventListener('click', () => triggerDefense('arts_basic'));
+      $('btn-def-arts-full').addEventListener('click', () => triggerDefense('arts_full'));
       $('btn-def-tank').addEventListener('click', () => triggerDefense('tank'));
       $('btn-def-ai').addEventListener('click', () => triggerDefense('ai'));
 
@@ -1610,6 +1837,7 @@
     openDamageModal(src, dst, defenseResult, attackResult, preferredMode) {
       this.pendingAttack = { src, dst };
       this.pendingDefense = defenseResult || null;
+      this.pendingAttackResult = attackResult || null;
       this.dmgMode = 'raw';
 
       $('dmg-src-avatar').src = src.avatar;
@@ -1621,38 +1849,7 @@
       const band = global.PRTSRules.getDistanceBand(cells);
       $('dmg-dist-badge').textContent = `${cells.toFixed(1)} 格 (${(cells * 5).toFixed(1)}m) · ${band.label}`;
 
-      // 展示干员招式/源石技艺/战技判定结果
-      const atkBox = $('dmg-attack-box');
-      if (attackResult) {
-        atkBox.classList.remove('hidden', 'miss');
-        if (!attackResult.hit) atkBox.classList.add('miss');
-        const modStr = attackResult.modNotes && attackResult.modNotes.length
-          ? `<div style="font-size:11px;color:#fde047;">修正：${this._escape(attackResult.modNotes.join(' · '))}</div>`
-          : '';
-        const skDetail = attackResult.skillDetail
-          ? `<div style="font-size:11px;color:var(--text-sub);margin-top:2px;">效果：${this._escape(attackResult.skillDetail)}</div>`
-          : '';
-        atkBox.innerHTML = `
-          <div><strong>[${this._escape(attackResult.actionTitle)}]</strong> ${this._escape(attackResult.summary)}</div>
-          ${modStr}${skDetail}
-        `;
-      } else {
-        atkBox.classList.add('hidden');
-      }
-
-      // 展示防卫应对结果（招架反击 / 闪避 / 敌方AI随机自主判定）
-      const defBox = $('dmg-defense-box');
-      if (defenseResult) {
-        defBox.classList.remove('hidden', 'negated', 'failed');
-        if (defenseResult.fullNegate) defBox.classList.add('negated');
-        else if (defenseResult.rollResult && defenseResult.rollResult.tier <= 0) defBox.classList.add('failed');
-
-        const aiLine = defenseResult.aiReason ? `<div style="color:#fca5a5;margin-bottom:2px;">${this._escape(defenseResult.aiReason)}</div>` : '';
-        const counterLine = defenseResult.counterText ? `<div style="color:#fde047;margin-top:3px;font-weight:700;">⚔ ${this._escape(defenseResult.counterText)}</div>` : '';
-        defBox.innerHTML = `${aiLine}<div><strong>[${this._escape(defenseResult.choiceLabel)}]</strong> ${this._escape(defenseResult.summary)}</div>${counterLine}`;
-      } else {
-        defBox.classList.add('hidden');
-      }
+      this._renderDamageBoxes();
 
       const hints = [];
       const rEval = global.PRTSRules.evaluateAttackRange(src, cells);
@@ -1691,6 +1888,242 @@
 
       $('modal-damage').classList.remove('hidden');
       setTimeout(() => { $('dmg-amount').focus(); $('dmg-amount').select(); }, 40);
+    }
+
+    _buildOverrideButtonsHtml(unit, failRoll, preFailPts, allowOriginium, allowSpirit, sideTag) {
+      if (!unit || !failRoll || failRoll.tier >= 1) return '';
+      const opts = [];
+      const hints = [];
+
+      const luckChk = global.PRTSRules.canUsePointOverride(failRoll, unit, 'luck', 0);
+      if (luckChk.ok) {
+        opts.push(`<button type="button" class="dmg-override-btn luck" data-override="${sideTag}:luck">⚡ ${this._escape(luckChk.label)}（余 ${unit.luck || 0}）</button>`);
+      } else if (luckChk.reason) {
+        hints.push(luckChk.reason);
+      }
+
+      if (allowSpirit) {
+        const spChk = global.PRTSRules.canUsePointOverride(failRoll, unit, 'spiritPts', preFailPts.spirit || 0);
+        if (spChk.ok) {
+          opts.push(`<button type="button" class="dmg-override-btn" data-override="${sideTag}:spiritPts">⚔ ${this._escape(spChk.label)}（可用 ${spChk.available}）</button>`);
+        } else {
+          hints.push(`战意 ${spChk.available}/3`);
+        }
+      }
+
+      if (allowOriginium) {
+        const origChk = global.PRTSRules.canUsePointOverride(failRoll, unit, 'originiumPts', preFailPts.orig || 0);
+        const needOrig = global.PRTSRules.getOriginiumOverrideCost(unit);
+        if (origChk.ok) {
+          opts.push(`<button type="button" class="dmg-override-btn orig" data-override="${sideTag}:originiumPts">◈ ${this._escape(origChk.label)}（可用 ${origChk.available}）</button>`);
+        } else {
+          hints.push(`源能 ${origChk.available}/${needOrig}`);
+        }
+      }
+
+      if (opts.length === 0 && hints.length === 0) return '';
+      return `<div class="dmg-override-row">${opts.join('')}${hints.length ? `<span class="dmg-override-hint">（${this._escape(hints.join(' · '))}）</span>` : ''}</div>`;
+    }
+
+    _renderDamageBoxes() {
+      if (!this.pendingAttack) return;
+      const { src, dst } = this.pendingAttack;
+      const attackResult = this.pendingAttackResult;
+      const defenseResult = this.pendingDefense;
+
+      // 1) 进攻方判定框
+      const atkBox = $('dmg-attack-box');
+      if (attackResult) {
+        atkBox.classList.remove('hidden', 'miss');
+        if (!attackResult.hit) atkBox.classList.add('miss');
+        const modStr = attackResult.modNotes && attackResult.modNotes.length
+          ? `<div style="font-size:11px;color:#fde047;">修正：${this._escape(attackResult.modNotes.join(' · '))}</div>`
+          : '';
+        const skDetail = attackResult.skillDetail
+          ? `<div style="font-size:11px;color:var(--text-sub);margin-top:2px;">效果：${this._escape(attackResult.skillDetail)}</div>`
+          : '';
+
+        let overrideHtml = '';
+        if (!attackResult.hit && Array.isArray(attackResult.rolls)) {
+          const failEntry = attackResult.rolls.find((x) => x.result && x.result.tier < 1);
+          if (failEntry) {
+            const isArts = attackResult.actionType === 'arts_basic' || attackResult.actionType === 'arts_full';
+            overrideHtml = this._buildOverrideButtonsHtml(
+              src,
+              failEntry.result,
+              { spirit: attackResult.gainSpiritPts || 0, orig: attackResult.gainOriginiumPts || 0 },
+              isArts,
+              !isArts,
+              'attack'
+            );
+          }
+        }
+        atkBox.innerHTML = `
+          <div><strong>[${this._escape(attackResult.actionTitle)}]</strong> ${this._escape(attackResult.summary)}</div>
+          ${modStr}${skDetail}${overrideHtml}
+        `;
+      } else {
+        atkBox.classList.add('hidden');
+      }
+
+      // 2) 防卫方判定框
+      const defBox = $('dmg-defense-box');
+      if (defenseResult) {
+        defBox.classList.remove('hidden', 'negated', 'failed');
+        if (defenseResult.fullNegate) defBox.classList.add('negated');
+        else if (defenseResult.rollResult && defenseResult.rollResult.tier <= 0) defBox.classList.add('failed');
+
+        const aiLine = defenseResult.aiReason ? `<div style="color:#fca5a5;margin-bottom:2px;">${this._escape(defenseResult.aiReason)}</div>` : '';
+        const counterLine = defenseResult.counterText ? `<div style="color:#fde047;margin-top:3px;font-weight:700;">⚔ ${this._escape(defenseResult.counterText)}</div>` : '';
+
+        let defOverrideHtml = '';
+        if (!defenseResult.fullNegate) {
+          let failRoll = null;
+          let allowOrig = false;
+          let allowSpir = false;
+          if (defenseResult.choice === 'reactive_arts') {
+            if (!defenseResult.allSuccess && Array.isArray(defenseResult.rolls)) {
+              const f = defenseResult.rolls.find((x) => x.result && x.result.tier < 1);
+              if (f) { failRoll = f.result; allowOrig = true; }
+            } else if (defenseResult.linkedParry && defenseResult.linkedParry.rollResult && defenseResult.linkedParry.rollResult.tier < 1) {
+              failRoll = defenseResult.linkedParry.rollResult;
+              allowSpir = true;
+            }
+          } else if (defenseResult.rollResult && defenseResult.rollResult.tier < 1) {
+            failRoll = defenseResult.rollResult;
+            allowSpir = true;
+          }
+          if (failRoll) {
+            defOverrideHtml = this._buildOverrideButtonsHtml(
+              dst,
+              failRoll,
+              { spirit: defenseResult.gainSpiritPts || 0, orig: defenseResult.gainOriginiumPts || 0 },
+              allowOrig,
+              allowSpir,
+              'defense'
+            );
+          }
+        }
+
+        let counterActionHtml = '';
+        if (defenseResult.counterText && dst.faction === 'player') {
+          counterActionHtml = `
+            <div class="dmg-counter-row">
+              <button type="button" id="btn-dmg-counter-aim" class="dmg-override-btn">↺ 先结算本击并由【${this._escape(dst.name)}】指向反击【${this._escape(src.name)}】</button>
+            </div>
+          `;
+        }
+
+        defBox.innerHTML = `${aiLine}<div><strong>[${this._escape(defenseResult.choiceLabel)}]</strong> ${this._escape(defenseResult.summary)}</div>${counterLine}${defOverrideHtml}${counterActionHtml}`;
+      } else {
+        defBox.classList.add('hidden');
+      }
+
+      // 绑定改判与反击快捷按钮事件
+      atkBox.querySelectorAll('[data-override]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [, ptType] = btn.dataset.override.split(':');
+          this._handleAttackOverride(ptType);
+        });
+      });
+      defBox.querySelectorAll('[data-override]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [, ptType] = btn.dataset.override.split(':');
+          this._handleDefenseOverride(ptType);
+        });
+      });
+      const counterBtn = $('btn-dmg-counter-aim');
+      if (counterBtn) {
+        counterBtn.addEventListener('click', () => this._confirmDamageAndCounterAim());
+      }
+    }
+
+    _handleAttackOverride(ptType) {
+      if (!this.pendingAttack || !this.pendingAttackResult) return;
+      const { src, dst } = this.pendingAttack;
+      const res = global.PRTSRules.applyRollOverrideToAttack(src, dst, this.pendingAttackResult, ptType, this.app.state);
+      if (!res.ok) {
+        this.toast(res.reason || '无法改判', 'warn');
+        return;
+      }
+      src[res.costType] = Math.max(0, (Number(src[res.costType]) || 0) - res.costAmount);
+      if (res.spDelta) src.sp = Math.max(0, (Number(src.sp) || 0) - res.spDelta);
+      if (res.gainSpiritDelta) src.spiritPts = Math.max(0, (Number(src.spiritPts) || 0) + res.gainSpiritDelta);
+      if (res.gainOriginiumDelta) src.originiumPts = Math.max(0, (Number(src.originiumPts) || 0) + res.gainOriginiumDelta);
+
+      this.pendingAttackResult = res.atkRes;
+      this.app.log(`[点数改判] ${res.atkRes.summary}`, res.atkRes.hit ? 'sys' : 'warn');
+
+      if (res.enemyDefRes) {
+        this.pendingDefense = res.enemyDefRes;
+        this.app.log(`[AI自主应对] ${res.enemyDefRes.summary}`, res.enemyDefRes.fullNegate ? 'heal' : res.enemyDefRes.blockValue > 0 ? 'warn' : 'sys');
+      }
+
+      if (res.atkRes.hit && !(this.pendingDefense && this.pendingDefense.fullNegate)) {
+        $('dmg-amount').value = res.atkRes.rawDmg || 1;
+      } else if (!res.atkRes.hit || (this.pendingDefense && this.pendingDefense.fullNegate)) {
+        $('dmg-amount').value = 0;
+      }
+      $('dmg-pierce').checked = Boolean(res.atkRes.pierceHalf);
+
+      this._renderDamageBoxes();
+      this._updateDamagePreview();
+      this.renderInitiative();
+      this.syncInspectorValues();
+      this.app.markDirty();
+      this.toast(res.atkRes.hit ? '已改判生效！' : '前序词条已改判，请查看后续词条结果', res.atkRes.hit ? 'success' : 'info');
+    }
+
+    _handleDefenseOverride(ptType) {
+      if (!this.pendingAttack || !this.pendingDefense) return;
+      const { src, dst } = this.pendingAttack;
+      const distCells = Math.hypot(dst.x - src.x, dst.y - src.y);
+      const res = global.PRTSRules.applyRollOverrideToDefense(dst, this.pendingDefense, ptType, distCells, this.pendingDefMeta || {});
+      if (!res.ok) {
+        this.toast(res.reason || '无法改判', 'warn');
+        return;
+      }
+      dst[res.costType] = Math.max(0, (Number(dst[res.costType]) || 0) - res.costAmount);
+      if (res.spDelta) dst.sp = Math.max(0, (Number(dst.sp) || 0) - res.spDelta);
+      if (res.gainSpiritDelta) dst.spiritPts = Math.max(0, (Number(dst.spiritPts) || 0) + res.gainSpiritDelta);
+      if (res.gainOriginiumDelta) dst.originiumPts = Math.max(0, (Number(dst.originiumPts) || 0) + res.gainOriginiumDelta);
+
+      this.pendingDefense = res.defRes;
+      this.app.log(`[防卫改判] ${res.defRes.summary}`, res.defRes.fullNegate ? 'heal' : 'warn');
+
+      if (res.defRes.fullNegate) {
+        $('dmg-amount').value = 0;
+      } else if (res.defRes.blockValue > 0 && this.dmgMode === 'raw') {
+        this._setDmgMode('phys');
+      }
+
+      this._renderDamageBoxes();
+      this._updateDamagePreview();
+      this.renderInitiative();
+      this.syncInspectorValues();
+      this.app.markDirty();
+      this.toast(res.defRes.fullNegate ? '已改判完全免伤！' : '已改判生效！', 'success');
+    }
+
+    _confirmDamageAndCounterAim() {
+      if (!this.pendingAttack) return;
+      const { src: origSrc, dst: counterActor } = this.pendingAttack;
+      const calc = this._computeFinalAmount();
+      this.app.applyCombatResult(origSrc, counterActor, this.dmgMode, calc);
+      this.pendingAttack = null;
+      this.pendingDefense = null;
+      this.pendingAttackResult = null;
+      this.pendingDefMeta = null;
+      $('modal-damage').classList.add('hidden');
+
+      if (counterActor && origSrc) {
+        this.app.activateAttackFrom(counterActor.id);
+        this.app.canvas.selectedUnitId = counterActor.id;
+        this.app.canvas.attackFocusTargetId = origSrc.id;
+        const anchor = this.app.canvas.getUnitScreenAnchor(origSrc);
+        this.showDefensePopover(counterActor, origSrc, anchor, true);
+        this.toast(`已锁定反击目标【${origSrc.name}】，请选择反击招式！`, 'info');
+      }
     }
 
     _setDmgMode(mode) {
@@ -1761,6 +2194,8 @@
         this.app.applyCombatResult(src, dst, this.dmgMode, calc);
         this.pendingAttack = null;
         this.pendingDefense = null;
+        this.pendingAttackResult = null;
+        this.pendingDefMeta = null;
         $('modal-damage').classList.add('hidden');
       });
     }
@@ -1804,6 +2239,8 @@
           if (targetId === 'modal-damage') {
             this.pendingAttack = null;
             this.pendingDefense = null;
+            this.pendingAttackResult = null;
+            this.pendingDefMeta = null;
             this.app.canvas.attackFocusTargetId = null;
           }
           if (targetId === 'modal-unsaved') { this.pendingUnsavedCallback = null; }
@@ -1817,6 +2254,8 @@
             if (bg.id === 'modal-damage') {
               this.pendingAttack = null;
               this.pendingDefense = null;
+              this.pendingAttackResult = null;
+              this.pendingDefMeta = null;
               this.app.canvas.attackFocusTargetId = null;
             }
             if (bg.id === 'modal-unsaved') { this.pendingUnsavedCallback = null; }
