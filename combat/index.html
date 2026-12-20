@@ -254,7 +254,23 @@
       </div>
       <div id="def-pop-range-warn" class="def-pop-range-warn hidden"></div>
 
-      <!-- 模式 A：敌人指向干员 -> 干员大字自主选择招架反击或闪避 -->
+      <!-- 单位资源 / 自由检定基准选择 / 手动加减奖惩骰 -->
+      <div id="pop-res-strip" class="pop-res-strip hidden"></div>
+      <div id="pop-check-row" class="pop-check-row">
+        <label for="pop-check-select">检定基准</label>
+        <select id="pop-check-select" class="mini-select pop-check-select"></select>
+        <input type="number" id="pop-check-custom" class="num-input sm pop-check-custom hidden" min="1" max="100" value="60" title="输入自定义成功率 (1-100)" />
+      </div>
+      <div id="pop-mod-bar" class="pop-mod-bar">
+        <span class="pop-mod-title">骰池修正</span>
+        <div class="pop-mod-ctrl">
+          <button type="button" id="btn-pop-mod-minus" class="btn-step" title="叠加 1 个惩罚骰">−罚</button>
+          <span id="pop-mod-label" class="pop-mod-label">常规 1d100</span>
+          <button type="button" id="btn-pop-mod-plus" class="btn-step" title="叠加 1 个奖励骰">+奖</button>
+        </div>
+      </div>
+
+      <!-- 模式 A：敌人指向干员 -> 干员大字自主选择招架反击 / 闪避 / 受击源石技艺 -->
       <div id="def-pane-defense">
         <div class="def-pop-choices">
           <button id="btn-def-parry" class="def-big-btn parry">
@@ -265,6 +281,27 @@
             <span class="def-big-title">闪 避</span>
             <span id="def-dodge-val" class="def-big-sub">闪避 45</span>
           </button>
+        </div>
+        <div id="def-reactive-arts-box" class="def-reactive-arts hidden">
+          <div class="def-ra-head">
+            <span class="def-ra-badge">受击触发 · 源石技艺</span>
+            <strong id="def-ra-name">源石技艺</strong>
+          </div>
+          <div id="def-ra-desc" class="def-ra-desc"></div>
+          <div class="def-ra-btns">
+            <button type="button" id="btn-def-arts-basic" class="op-act-btn arts">
+              <span class="op-act-title">基础触发</span>
+              <span id="def-ra-basic-sub" class="op-act-sub">2 SP · 前提/效果</span>
+            </button>
+            <button type="button" id="btn-def-arts-full" class="op-act-btn arts-full">
+              <span class="op-act-title">强化超载</span>
+              <span id="def-ra-full-sub" class="op-act-sub">4 SP · 全三词条</span>
+            </button>
+          </div>
+          <label id="def-ra-link-wrap" class="hud-toggle def-ra-link">
+            <input type="checkbox" id="chk-def-arts-parry" checked />
+            <span>联动「招架反击」（含词条优势奖励骰）</span>
+          </label>
         </div>
         <div class="def-pop-footer">
           <button id="btn-def-tank" class="def-sub-btn">硬吃 / 直接输伤害</button>
@@ -605,9 +642,9 @@
             <button type="button" class="f-pill enemy" data-pf="enemy">敌方目标</button>
           </div>
           <input type="text" id="picker-search" class="mini-search" placeholder="搜索代号/定位..." />
-          <label class="btn btn-ghost btn-sm file-btn" title="支持直接导入《星版源石纪元全自动卡 .xlsm》或 .xlsx/.csv（可多选）">
-            <span>导入人物卡 (.xlsm/.xlsx)</span>
-            <input type="file" id="input-picker-excel" accept=".xlsm,.xlsx,.csv" multiple hidden />
+          <label class="btn btn-ghost btn-sm file-btn" title="支持直接导入《星版源石纪元全自动卡 .xlsm/.xls》或 .xlsx/.csv（可多选）">
+            <span>导入人物卡 (.xlsm/.xls/.xlsx)</span>
+            <input type="file" id="input-picker-excel" accept=".xlsm,.xlsx,.xls,.csv" multiple hidden />
           </label>
           <button type="button" id="btn-picker-open-roster" class="btn btn-accent-ghost btn-sm">完整档案库</button>
         </div>
@@ -775,9 +812,9 @@
         <h3>RHODES ISLAND // 干员与敌人档案库</h3>
         <div class="roster-head-actions">
           <button type="button" id="btn-roster-dl-tpl" class="btn btn-ghost btn-sm" title="下载通用多行批量导入模板 (.xlsx)">下载批量模板</button>
-          <label class="btn btn-accent-ghost btn-sm file-btn" title="支持直接导入《星版源石纪元全自动卡 .xlsm》或批量 .xlsx/.csv（支持一次多选多张人物卡！）">
-            <span>导入人物卡 / Excel (.xlsm/.xlsx)</span>
-            <input type="file" id="input-roster-excel" accept=".xlsm,.xlsx,.csv" multiple hidden />
+          <label class="btn btn-accent-ghost btn-sm file-btn" title="支持直接导入《星版源石纪元全自动卡 .xlsm/.xls》或批量 .xlsx/.csv（支持一次多选多张人物卡！）">
+            <span>导入人物卡 / Excel (.xlsm/.xls/.xlsx)</span>
+            <input type="file" id="input-roster-excel" accept=".xlsm,.xlsx,.xls,.csv" multiple hidden />
           </label>
           <button type="button" id="btn-roster-new" class="btn btn-yellow btn-sm">+ 新建档案</button>
           <button type="button" id="btn-close-roster" class="icon-close">✕</button>
