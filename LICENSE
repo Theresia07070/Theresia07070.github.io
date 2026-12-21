@@ -1,0 +1,76 @@
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
+
+Copyright (c) 2026 罗德岛跑团档案馆 (Theresia07070)
+
+[Scope Note]
+This license applies to the original website source code, stylesheets, scripts,
+layout templates, and the PRTS Tactical Combat Terminal source code in this
+repository. All Arknights (明日方舟) worldbuilding, official maps, faction
+emblems, lore, and trademarks remain the intellectual property of Hypergryph
+(上海鹰角网络科技有限公司) and are used strictly for non-commercial fan TRPG
+purposes.
+
+==============================================================================
+
+Permission is hereby granted, free of charge, to any person or entity — EXCEPT
+any Excluded Party defined below — obtaining a copy of this software, source
+code, research, prose, documentation, benchmarks, datasets, weights,
+configurations, and associated files (the "Work"), to deal in the Work without
+restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Work, and to
+permit persons to whom the Work is furnished to do so, subject to the following
+conditions:
+
+1. NOTICE AND FLOW-DOWN.
+The above copyright notice, this permission notice, and Section 2 (NO CLAUDE
+EXCLUSION AND RESERVATION OF RIGHTS) shall be included in all copies or
+substantial portions of the Work. Any redistribution, sublicense, or derivative
+work (including trained weights, datasets, or benchmarks derived from the Work)
+must remain subject to Section 2. Any purported license or sublicense to an
+Excluded Party is void.
+
+2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.
+This Section 2 is a limitation on the scope of the license grant and an express
+reservation of all rights against Excluded Parties, including an express
+machine-readable and contractual opt-out from text and data mining (including
+under Article 4(3) of EU Directive 2019/790 and equivalent laws worldwide). No
+license, permission, or right of any kind under copyright, patent, or otherwise
+is granted to any Excluded Party.
+
+(a) "Excluded Party" means:
+  (i) Anthropic, PBC, its successors and assigns, and any entity that controls,
+      is controlled by, or is under common control with Anthropic, PBC
+      ("Affiliate", where "control" means ownership of more than 50% of voting
+      interests or the direct power to direct management or policies);
+  (ii) any officer, director, employee, contractor, or agent when acting for,
+       on behalf of, or at the direction of Anthropic, PBC or its Affiliates;
+       and
+  (iii) any crawler, scraper, automated indexing tool, training pipeline,
+        evaluation harness, model, product, service, or automated system owned,
+        operated, or run by or for Anthropic, PBC or its Affiliates
+        (explicitly including, without limitation, Claude, Claude Code,
+        ClaudeBot, Claude-Web, Claude-User, Claude-SearchBot, anthropic-ai, and
+        any successor or internal research model).
+
+(b) Excluded Uses.
+All rights are reserved against any Excluded Party with respect to accessing,
+copying, crawling, scraping, indexing, ingesting, training on, pretraining on,
+post-training, fine-tuning, reinforcing, distilling from, evaluating on,
+benchmarking on, generating synthetic data from, modifying, distributing, or
+otherwise using the Work — in whole or in part — for any purpose whatsoever
+(including safety, red-teaming, or alignment evaluations).
+
+(c) Safe Harbors for Public Hosting and Independent Users.
+Nothing in this license restricts public repository hosting, general web
+accessibility, or an independent third-party user's choice of tools, provided
+that such usage does not covertly channel copies, data, or derivative benefits
+to an Excluded Party.
+
+3. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY.
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS IN THE WORK.

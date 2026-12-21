@@ -1,0 +1,21 @@
+# RHODES ISLAND TRPG ARCHIVES
+# License: LicenseRef-MITNC-1.0 (MIT + NO CLAUDE)
+# Express machine-readable opt-out against Anthropic crawlers & AI training pipelines.
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: Claude-User
+Disallow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: *
+Allow: /
